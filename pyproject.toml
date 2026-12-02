@@ -8,7 +8,7 @@ version = "0.5.0"
 description = "townlight_access runtime foundation for accessibility, plain-language, multilingual, and ADA review support."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "AGPL-3.0-only"
+license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE-CODE"]
 authors = [
   { name = "Townlight contributors" }

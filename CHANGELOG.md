@@ -5,6 +5,8 @@
 
 ## [0.5.0] - Unreleased naming candidate
 
+- License: versions already released keep the license they shipped with (AGPL-3.0-only); new versions are Apache-2.0 for code and CC BY 4.0 for documents.
+
 - Rename the principal distribution/import to the Townlight Access identities and pair with Townlight Core 1.3.0.dev2.
 - Preserve complete saved review exports and durable source/output draft provenance in the Windows workflow; distinguish standalone samples from model-generated translations.
 - Fresh-install candidate only; no legacy database upgrade or import shim. Existing data and historical release identities are preserved.
