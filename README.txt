@@ -303,6 +303,6 @@ Expected principal import: townlight_access; expected distribution version: 0.5.
 
 License
 
-Code: AGPL-3.0-only. See LICENSE; historical grants are retained under docs/licensing/history. Documentation is CC BY 4.0.
+Code: Apache-2.0. See LICENSE; historical grants are retained under docs/licensing/history. Documentation is CC BY 4.0.
 
-Current owned code: AGPL-3.0-only, without additional permissions. Historical grants retained under docs/licensing/history.
+Current owned code: Apache-2.0. Historical grants retained under docs/licensing/history.

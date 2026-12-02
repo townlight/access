@@ -37,7 +37,7 @@ historical identities, third-party attribution and standalone CivicCast.
 - Plain-language rewrites must preserve source/rewrite provenance for records requests.
 - Public-facing warnings must be actionable and explain the fix path.
 - Townlight Access depends on Townlight Core; Townlight Core must never depend on Townlight Access.
-- Code is AGPL-3.0-only, without additional permissions for this candidate; historical grants remain under docs/licensing/history. Docs are CC BY 4.0.
+- Code is Apache-2.0; historical grants remain under docs/licensing/history. Docs are CC BY 4.0.
 
 ## Core dependency boundary
 
