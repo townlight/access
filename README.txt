@@ -117,7 +117,7 @@ Part 2 — For IT & Technical Staff
 
 Overview
 
-The standalone Townlight Access service uses Python/FastAPI and the pinned Townlight Core 1.3.0.dev2 source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
+The standalone Townlight Access service uses Python/FastAPI and the pinned Townlight Core 1.3.0.dev3 source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
 
 Deployment architecture
 
@@ -137,7 +137,7 @@ The Windows app uses the authenticated native Access bridge, the shared runtime 
       StaffUI --> CA
       CA -->|"DATABASE_URL → townlight_access schema"| PG
       Peers --> PG
-      CA -->|"depends on"| Core["Townlight Core 1.3.0.dev2"]
+      CA -->|"depends on"| Core["Townlight Core 1.3.0.dev3"]
       CA -. "records-export hand-off" .-> Records["Townlight Records"]
       Sup -. "wholesale backup of Data/ (incl. Data/postgres)" .-> Backup[("Backup folder")]
 
@@ -295,7 +295,7 @@ In a new Windows virtual environment, replace the example wheel-directory path w
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     $candidateWheels = (Resolve-Path 'C:\path\to\candidate-wheels').Path
-    python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev2-py3-none-any.whl')
+    python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev3-py3-none-any.whl')
     python -m pip install (Join-Path $candidateWheels 'townlight_access-0.5.0-py3-none-any.whl')
     python -c "import townlight_access; from importlib.metadata import version; print(version('townlight-access'))"
 
