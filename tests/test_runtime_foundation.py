@@ -19,7 +19,7 @@ def test_pyproject_uses_coordinated_townlight_core_candidate() -> None:
     dependencies = data["project"]["dependencies"]
 
     assert data["tool"]["hatch"]["metadata"]["allow-direct-references"] is True
-    assert "townlight-core==1.3.0.dev2" in dependencies
+    assert "townlight-core==1.3.0.dev3" in dependencies
     assert "townlight_core==1.1.0" not in dependencies
     assert "townlight_core==1.0.0" not in dependencies
 
@@ -45,4 +45,4 @@ def test_health_endpoint_reports_versions() -> None:
     assert payload["status"] == "ok"
     assert payload["service"] == "townlight_access"
     assert payload["version"] == "0.5.0"
-    assert payload["townlight_core_version"] == "1.3.0.dev2"
+    assert payload["townlight_core_version"] == "1.3.0.dev3"
