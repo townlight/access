@@ -2,7 +2,6 @@ import pytest
 
 import townlight_access.main as main_module
 
-
 TEST_WRITE_TOKEN = "test-write-token"
 
 

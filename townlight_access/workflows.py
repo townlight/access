@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 
 from townlight_access.access_review import DISCLAIMER
@@ -132,7 +133,7 @@ def build_tagged_pdf_expectations(*, heading_levels: tuple[int, ...]) -> TaggedP
             ),
             fix="Add heading levels before generating a tagged PDF package.",
         )
-    skipped = any(current - previous > 1 for previous, current in zip(heading_levels, heading_levels[1:]))
+    skipped = any(current - previous > 1 for previous, current in itertools.pairwise(heading_levels))
     if heading_levels[0] != 1 or skipped:
         return TaggedPdfExpectationPlan(
             status="needs-fixes",
