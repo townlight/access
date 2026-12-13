@@ -1,10 +1,10 @@
-from fastapi.testclient import TestClient
 import tomllib
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+
 import townlight_access
 from townlight_access.main import app
-
 
 client = TestClient(app)
 ROOT = Path(__file__).resolve().parents[1]

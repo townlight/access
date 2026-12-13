@@ -12,7 +12,6 @@ from townlight_access.workflows import (
     build_tagged_pdf_expectations,
 )
 
-
 client = TestClient(app)
 
 

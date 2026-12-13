@@ -10,7 +10,6 @@ import townlight_access.main as main_module
 from townlight_access.access_review import AccessibilityReviewRepository
 from townlight_access.main import app
 
-
 client = TestClient(app)
 
 VALID_HEADER = {"X-Townlight-Access-Write-Token": "test-write-token"}

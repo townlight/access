@@ -7,7 +7,6 @@ import townlight_access.main as main_module
 from townlight_access.access_review import SCHEMA_VERSION, AccessibilityReviewRepository
 from townlight_access.main import app
 
-
 client = TestClient(app)
 
 

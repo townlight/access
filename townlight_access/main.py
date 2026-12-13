@@ -2,14 +2,15 @@
 
 import hmac
 import os
+from dataclasses import asdict
 from pathlib import Path
 
-from townlight_core import __version__ as TOWNLIGHT_CORE_VERSION
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.engine import make_url
+from townlight_core import __version__ as TOWNLIGHT_CORE_VERSION
 
 from townlight_access import __version__
 from townlight_access.access_review import (
@@ -18,18 +19,16 @@ from townlight_access.access_review import (
     review_accessibility,
 )
 from townlight_access.exports import build_accessible_export
-from townlight_access.record_artifact import build_record_artifact
-from dataclasses import asdict
 from townlight_access.multilingual import create_language_variant
 from townlight_access.plain_language import rewrite_plain_language
 from townlight_access.public_ui import render_public_lookup_page, render_staff_page
+from townlight_access.record_artifact import build_record_artifact
 from townlight_access.workflows import (
     build_accessible_form_plan,
     build_ada_title_ii_review_plan,
     build_publishing_workflow_plan,
     build_tagged_pdf_expectations,
 )
-
 
 app = FastAPI(
     title="Townlight Access",
@@ -415,7 +414,7 @@ def _sync_database_url(url: str) -> str:
 
     try:
         parsed = make_url(url)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return url
     if parsed.drivername.startswith(("postgresql", "postgres")):
         return parsed.set(drivername="postgresql+psycopg2").render_as_string(hide_password=False)

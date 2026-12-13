@@ -2,7 +2,7 @@
 import json
 from types import SimpleNamespace
 
-import townlight_access.main as main
+from townlight_access import main
 
 
 def test_both_public_readiness_responses_omit_database_connection_details(monkeypatch):
