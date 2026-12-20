@@ -119,7 +119,7 @@ This is **v0.5.0, an early release** we’re being upfront about. It’s solid e
 
 ### Overview
 
-The standalone Townlight Access service uses Python/FastAPI and the pinned **Townlight Core 1.3.0.dev3** source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
+The standalone Townlight Access service uses Python/FastAPI and the pinned **Townlight Core 1.3.0.dev4** source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
 
 ### Deployment architecture
 
@@ -140,7 +140,7 @@ flowchart TB
   StaffUI --> CA
   CA -->|"DATABASE_URL → townlight_access schema"| PG
   Peers --> PG
-  CA -->|"depends on"| Core["Townlight Core 1.3.0.dev3"]
+  CA -->|"depends on"| Core["Townlight Core 1.3.0.dev4"]
   CA -. "records-export hand-off" .-> Records["Townlight Records"]
   Sup -. "wholesale backup of Data/ (incl. Data/postgres)" .-> Backup[("Backup folder")]
 ```
