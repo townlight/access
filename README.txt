@@ -1,18 +1,24 @@
-Windows 1.11.0.1 current release
+Windows 1.13.0.1 current release
 
-Townlight for Windows 1.11.0.1 is the current signed public beta. See the release notes and acceptance record.
+Townlight for Windows 1.13.0.1 is the current signed public beta. See the release notes and acceptance record.
 
-For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.11.0.1 MSI, then reopen Townlight under the same Windows account and existing profile. The upgrade from 1.10.0.1 kept existing data; Elections approval after the upgrade and data preservation after uninstall are not yet verified.
+Windows 1.13.0.1 moves the suite to Townlight Core 1.3.0.dev4, which adds SharePoint and Microsoft 365 mail source types and a catalog import that does not depend on database collation. It ships Townlight Records 1.8.3, Townlight Meetings 1.0.9 and Townlight Code 1.0.11. All other modules are re-pinned to Core 1.3.0.dev4 with no version change. The Utilities, Library and Elections workflows are the same as in 1.12.0.1.
+
+This module is released as part of the Townlight Windows suite. For the current release, see Townlight Windows 1.13.0.1.
+
+For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.13.0.1 MSI, then reopen Townlight under the same Windows account and existing profile. Hosted upgrades from 1.10.0.1 and 1.12.0.1 passed acceptance; an upgrade from 1.11.0.1 was not checked.
+
+Earlier releases
 
 Windows 1.9.1.1 historical Station recorder release
 
-Windows 1.9.1.1 improves the clerk workflows for Records, Meetings, and Code, adds Open Hall icons, and fixes the ten-second Station preview.
+Windows 1.9.1.1 improved the clerk workflows for Records, Meetings, and Code, added Open Hall icons, and fixed the ten-second Station preview.
 
 Release and downloads · Acceptance and limits.
 
-Windows x64 Beta 1 · MSI 1.11.0.1
+Windows x64 Beta 1 · MSI 1.13.0.1
 
-Windows 1.8.1.1 adds shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
+Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
 
 - Townlight Access User Manual
   - Windows staff workflow — 0.5.0
@@ -24,15 +30,15 @@ Townlight Access User Manual
 
 Shared meeting imports · Windows 1.8.1.1
 
-Windows 1.8.1.1 adds shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
+Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
 
 All 31 sources, formats and handoffs · Installed acceptance.
 
-Windows 1.9.1.1 contains Station 0.4.4, Records 1.8.0.dev4, Townlight Runtime 0.3.3 and Meetings 1.0.6. The release acceptance summary identifies the verified workflows and the builds that produced the evidence.
+Windows 1.9.1.1 contained Station 0.4.4, Records 1.8.0.dev4, Townlight Runtime 0.3.3 and Meetings 1.0.6. The release acceptance summary identifies the verified workflows and the builds that produced the evidence.
 
 Windows staff workflow — 0.5.0
 
-For a new city, install the signed Townlight Windows 1.11.0.1 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. For an existing city, verify the backup, close Townlight, run the signed 1.11.0.1 MSI, and reopen under the same Windows account and profile; the upgrade from 1.10.0.1 is only partly verified; see the acceptance record. The approved profile path is %LOCALAPPDATA%\CivicSuite. Keep existing profiles and backups.
+For a new city, install the signed Townlight Windows 1.13.0.1 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. For an existing city, verify the backup, close Townlight, run the signed 1.13.0.1 MSI, and reopen under the same Windows account and profile. Hosted upgrades from 1.10.0.1 and 1.12.0.1 passed acceptance; an upgrade from 1.11.0.1 was not checked. The approved profile path is %LOCALAPPDATA%\CivicSuite. Keep existing profiles and backups.
 
 1.  Sign in with an account allowed to use Access and enable the Access capability. Open Accessibility and enter the actual source title, text, language and image-description information.
 2.  Save the review. Reopen it to inspect the source, deterministic findings and any saved local-model advice, model identity and outcome. Advice is not a certified accessibility finding or approval.
@@ -50,7 +56,7 @@ The separately run FastAPI service provides deterministic checks and planning he
 
 Standalone saved-review exports now return a complete Markdown artifact with source, findings and relevant audit provenance, plus its SHA-256. The staff page offers that actual artifact for download. Other form, tagged-PDF, ADA and publishing helpers remain checklists. The standalone service does not acquire Windows draft persistence or native individual-account identity merely because it shares this package.
 
-Version 0.5.0 · included in Windows MSI 1.11.0.1 Townlight Access is the accessibility, plain-language, multilingual, and ADA Title II review-support module for Townlight.
+Version 0.5.0 · included in Windows MSI 1.13.0.1 Townlight Access is the accessibility, plain-language, multilingual, and ADA Title II review-support module for Townlight.
 
 This manual has two parts. Read the one that fits your role:
 
@@ -284,7 +290,7 @@ Townlight Access depends on Townlight Core; Townlight Core does not depend on To
 
 Release status
 
-v0.5.0 is an early release. Probe gaps #1–#4 (clean install, staff/public authz, audit logging, backup/restore durability) are closed with evidence (see PROBE-PROGRESS.md). Access 0.5.0 is included in Windows MSI 1.11.0.1. See the Historical 1.8.1.1 Access acceptance. The earlier v1.0.0 tag was published in error and is retained only as historical evidence.
+v0.5.0 is an early release. Probe gaps #1–#4 (clean install, staff/public authz, audit logging, backup/restore durability) are closed with evidence (see PROBE-PROGRESS.md). Access 0.5.0 is included in Windows MSI 1.13.0.1. See the Historical 1.8.1.1 Access acceptance. The earlier v1.0.0 tag was published in error and is retained only as historical evidence.
 
 Source package installation
 
