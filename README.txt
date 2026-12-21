@@ -281,6 +281,10 @@ Operations
 
 Readiness: poll GET /ready (or /api/v1/townlight_access/readiness) — ready when the schema can be created and verified.
 
+Developer setup (not needed for the Windows installer)
+
+    python -m pip install -e ".[dev]"
+
 Integration
 
 Townlight Access depends on Townlight Core; Townlight Core does not depend on Townlight Access. It publishes integration contracts at /api/v1/townlight_access/integration-contracts, hands records exports to Townlight Records, and provides accessibility support to downstream publishers (zone, plan, permit, inspect, grants, procure).
