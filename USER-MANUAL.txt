@@ -16,6 +16,10 @@ Windows 1.9.1.1 improved the clerk workflows for Records, Meetings, and Code, ad
 
 Release and downloads · Acceptance and limits.
 
+Windows 1.7.0.1 historical acceptance
+
+The Windows 1.7.0.1 acceptance (https://github.com/townlight/townlight/releases/download/townlight-beta-1-windows-1.7.0.1/ACCEPTANCE-Windows-1.7.0.1.md) recorded installed export, restart and recovery results and covered the installed staff workflow.
+
 Windows x64 Beta 1 · MSI 1.13.0.1
 
 Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
@@ -46,7 +50,7 @@ For a new city, install the signed Townlight Windows 1.13.0.1 MSI and complete f
 4.  Reopen saved drafts from Access, including after restarting the app. Select Export record on the desired review or draft. The desktop writes a Markdown record and verifies its content hash and companion manifest before reporting completion. The fenced JSON is the complete record, including source, output/advice and relevant provenance; ordinary HTML rendering is unnecessary to read it.
 5.  To hand the record to Records, open the intended Records request, attach the actual exported Markdown file using Records’ native file picker, and read it back from that request. A successful Access export alone does not attach evidence to a request or authorize disclosure. Records permissions and review/release rules still apply.
 
-The complete review export includes reviewed source, findings, saved advice/model/outcome where available, actor/time, relevant audit history and advisory limits. Draft exports include the retained source/output pair and review status. Back up the complete profile using System Health and restore only a matching new-format backup. The Windows 1.7.0.1 acceptance records installed export, restart and recovery results. Real-model rewrite and Spanish drafts passed in a 16 GiB Sandbox; the 8 GiB attempts timed out and saved no draft.
+The complete review export includes reviewed source, findings, saved advice/model/outcome where available, actor/time, relevant audit history and advisory limits. Draft exports include the retained source/output pair and review status. Back up the complete profile using System Health and restore only a matching new-format backup. The Windows 1.13.0.1 acceptance records installed backup and recovery checks. Real-model rewrite and Spanish drafts passed in a 16 GiB Sandbox; the 8 GiB attempts timed out and saved no draft.
 
 No automated result certifies ADA compliance, creates an accessible/tagged PDF, approves publication or replaces a qualified translator or ADA coordinator.
 
@@ -99,7 +103,7 @@ The following browser instructions describe the separately deployed standalone s
 Your IT team will give you the link to each.
 
 1.  Open the public checker. Paste in a draft notice and run the check. You’ll get a list of plain-language fixes — nothing is saved, so it’s a safe place to experiment.
-2.  When you’re ready to keep a review on the record, open the staff workspace and enter the staff password your IT team gave you (a one-time setup). Save the review — it is saved with a time-stamp and the shared-token-staff audit identity. The shared token does not identify an individual staff member.
+2.  When you’re ready to keep a review on the record, open the staff workspace and enter the staff password your IT team gave you (a one-time setup). Save the review — it is saved with a time-stamp and a shared staff access token. The shared token does not identify an individual staff member.
 3.  From the staff workspace, export a records-ready package for any saved review — ready to hand to a public-records request.
 
 What Townlight Access will not do
@@ -290,4 +294,4 @@ Townlight Access depends on Townlight Core; Townlight Core does not depend on To
 
 Release status
 
-v0.5.0 is an early release. Probe gaps #1–#4 (clean install, staff/public authz, audit logging, backup/restore durability) are closed with evidence (see PROBE-PROGRESS.md). Access 0.5.0 is included in Windows MSI 1.13.0.1. See the Historical 1.8.1.1 Access acceptance. The earlier v1.0.0 tag was published in error and is retained only as historical evidence.
+v0.5.0 is an early release. Install, authorization, audit logging and backup checks passed. Access 0.5.0 is included in Windows MSI 1.13.0.1. See the Historical 1.8.1.1 Access acceptance. The earlier v1.0.0 tag was published in error and is retained only as historical evidence.
