@@ -127,7 +127,7 @@ This is **v0.5.0, an early release** we’re being upfront about. It’s solid e
 
 ### Overview
 
-The standalone Townlight Access service uses Python/FastAPI and the pinned **Townlight Core 1.3.0.dev4** source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
+The standalone Townlight Access service uses Python/FastAPI and the pinned **Townlight Core 1.3.0.dev5** source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
 
 ### Deployment architecture
 
@@ -148,7 +148,7 @@ flowchart TB
   StaffUI --> CA
   CA -->|"DATABASE_URL → townlight_access schema"| PG
   Peers --> PG
-  CA -->|"depends on"| Core["Townlight Core 1.3.0.dev4"]
+  CA -->|"depends on"| Core["Townlight Core 1.3.0.dev5"]
   CA -. "records-export hand-off" .-> Records["Townlight Records"]
   Sup -. "wholesale backup of Data/ (incl. Data/postgres)" .-> Backup[("Backup folder")]
 ```
@@ -270,3 +270,35 @@ Townlight Access **depends on Townlight Core**; Townlight Core does not depend o
 ### Release status
 
 `v0.5.0` is an early release. Install, authorization, audit logging and backup checks passed. Access 0.5.0 is included in Windows MSI 1.13.0.3. See the [Historical 1.8.1.1 Access acceptance](https://github.com/townlight/townlight/releases/download/townlight-windows-v1.8.1.1/ACCEPTANCE-Windows-1.8.1.1.md). The earlier `v1.0.0` tag was published in error and is retained only as historical evidence.
+
+## Agent-Ready Standard v1.0
+
+### For Non-Technical Users
+
+Townlight Access publishes a small public discovery surface for automated assistants: `/robots.txt`, `/llms.txt`, and a read-only OpenAPI description at `/api/v1/public/openapi.json`. Public agents can read the root status JSON, the readiness checks, the integration contracts, the public accessibility checker page at `/townlight_access`, and the public accessibility helper POST routes (`/api/v1/townlight_access/analyze`, `/plain-language`, `/language-variant`, `/forms`, `/publishing-workflow`, `/ada-title-ii`, `/tagged-pdf`, `/export`). AI model training crawlers are off by default.
+
+Staff can turn public-agent access on or off and set a per-minute rate limit through the authenticated Agent Access API (`/api/v1/agent/policy`). These Agent Access controls are part of the unreleased standalone service API on `main`, not the Windows app. Turning public-agent access off also pauses the shared public routes (`/`, `/ready`, `/api/v1/townlight_access/readiness`, `/api/v1/townlight_access/integration-contracts`, `/townlight_access`, and the public accessibility helper POST routes) for human visitors until it is turned back on; `/health` and `/robots.txt` stay available, and the staff workspace and persistence routes keep working. Delegated agent access is off until a staff operator mints a scoped token and enables it. The staff workspace and persisted review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`), Agent Access controls, and API documentation pages are human-only and cannot be used by delegated agent tokens.
+
+### For IT and Technical Staff
+
+- Discovery endpoints: `GET /robots.txt`, `GET /llms.txt`, `GET /api/v1/public/openapi.json`.
+- Public routes (policy and shared per-client rate limit): `GET /`, `GET /ready`, `GET /api/v1/townlight_access/readiness`, `GET /api/v1/townlight_access/integration-contracts`, `GET /townlight_access`, and `POST /api/v1/townlight_access/analyze`, `POST /api/v1/townlight_access/plain-language`, `POST /api/v1/townlight_access/language-variant`, `POST /api/v1/townlight_access/forms`, `POST /api/v1/townlight_access/publishing-workflow`, `POST /api/v1/townlight_access/ada-title-ii`, `POST /api/v1/townlight_access/tagged-pdf`, `POST /api/v1/townlight_access/export`; `GET /health` and `GET /robots.txt` are exempt.
+- Human-only staff workspace and persistence routes (not public, not rate-limited, blocked for delegated agent tokens): `/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`.
+- Operator controls (human operator write-token session: `X-Townlight-Access-Write-Token` matching `TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN`; API-only on unreleased `main`, dedicated UI/CLI pending): `GET/PUT /api/v1/agent/policy`, `GET/POST /api/v1/agent/tokens`, `DELETE /api/v1/agent/tokens/{id}`, `GET /api/v1/agent/audit`.
+- Delegated MCP endpoint: `POST /api/v1/agent/mcp` (JSON-RPC 2.0; default off; scoped `Authorization: Bearer tl_agent_...` tokens; tool `access_health`).
+- Environment defaults: `TOWNLIGHT_ACCESS_PUBLIC_AGENTS_ENABLED` (default `true`), `TOWNLIGHT_ACCESS_AI_TRAINING_ALLOWED` (default `false`), `TOWNLIGHT_ACCESS_DELEGATED_AGENTS_ENABLED` (default `false`), `TOWNLIGHT_ACCESS_AGENT_RATE_LIMIT_PER_MINUTE` (default `60`), `TOWNLIGHT_ACCESS_AGENT_ACCESS_PATH` (sidecar path). Invalid boolean values fail closed; invalid rate-limit values fall back to 60; once the sidecar exists, it wins over environment defaults.
+- See [docs/AGENT-API.md](docs/AGENT-API.md) for the full route and policy reference, and [install-manifest.json](install-manifest.json) for the Windows 1.13.0.3 Level 1 manifest.
+
+### Architecture
+
+```mermaid
+flowchart LR
+  Agent["Public agent or delegated MCP agent"] --> Discovery["Discovery: /robots.txt, /llms.txt, /api/v1/public/openapi.json"]
+  Agent --> Public["Public routes: /, /health, /ready, /townlight_access, public accessibility helper POST routes"]
+  Operator["Human operator (write token)"] --> Controls["Agent Access API: policy, tokens, audit"]
+  Controls --> Store["Agent Access sidecar (policy, tokens, audit log)"]
+  Store --> Policy["Public-agent OFF switch and shared rate limit"]
+  Policy --> Public
+  Agent --> MCP["POST /api/v1/agent/mcp (scoped Bearer, default off)"]
+  Store --> MCP
+```

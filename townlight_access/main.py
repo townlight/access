@@ -18,6 +18,7 @@ from townlight_access.access_review import (
     StoredAccessibilityReview,
     review_accessibility,
 )
+from townlight_access.agent_ready import mount_access_agent_ready
 from townlight_access.exports import build_accessible_export
 from townlight_access.multilingual import create_language_variant
 from townlight_access.plain_language import rewrite_plain_language
@@ -498,3 +499,6 @@ def _stored_review_summary(stored: StoredAccessibilityReview) -> dict[str, objec
         "finding_count": len(stored.findings),
         "created_at": stored.created_at.isoformat(),
     }
+
+
+mount_access_agent_ready(app)

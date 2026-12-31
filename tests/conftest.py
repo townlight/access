@@ -1,4 +1,8 @@
+import os
+
 import pytest
+
+os.environ.setdefault("TOWNLIGHT_ACCESS_TESTING", "1")
 
 import townlight_access.main as main_module
 
@@ -15,3 +19,11 @@ def isolated_default_data_dir(monkeypatch, tmp_path):
     yield
     main_module._dispose_review_repository()
     main_module._review_db_url = None
+
+
+@pytest.fixture(autouse=True)
+def _reset_public_rate_limiter():
+    limiter = getattr(main_module.app.state, "public_rate_limiter", None)
+    if limiter is not None:
+        limiter.reset()
+    yield
