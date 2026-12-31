@@ -204,7 +204,11 @@ def accessibility_review(
 
 
 @app.get("/api/v1/townlight_access/reviews")
-def list_accessibility_reviews(limit: int = 25) -> dict[str, object]:
+def list_accessibility_reviews(
+    limit: int = 25,
+    x_townlight_access_write_token: str | None = Header(default=None),
+) -> dict[str, object]:
+    _authorize_persistent_write(x_townlight_access_write_token)
     reviews = _get_review_repository().list_reviews(limit=limit)
     return {
         "status": "ok",
@@ -214,7 +218,11 @@ def list_accessibility_reviews(limit: int = 25) -> dict[str, object]:
 
 
 @app.get("/api/v1/townlight_access/reviews/{review_id}")
-def get_accessibility_review(review_id: str) -> dict[str, object]:
+def get_accessibility_review(
+    review_id: str,
+    x_townlight_access_write_token: str | None = Header(default=None),
+) -> dict[str, object]:
+    _authorize_persistent_write(x_townlight_access_write_token)
     stored = _get_review_repository().get_review(review_id)
     if stored is None:
         raise HTTPException(
@@ -387,6 +395,15 @@ def _trusted_write_token() -> str | None:
     return os.environ.get("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN")
 
 
+def _header_token_bytes(value: str) -> bytes:
+    """Recover the raw header bytes so UTF-8 non-ASCII tokens compare correctly."""
+
+    try:
+        return value.encode("latin-1")
+    except UnicodeEncodeError:
+        return value.encode("utf-8")
+
+
 def _authorize_persistent_write(provided_token: str | None) -> None:
     expected_token = _trusted_write_token()
     if not expected_token:
@@ -398,7 +415,7 @@ def _authorize_persistent_write(provided_token: str | None) -> None:
             },
         )
     if not hmac.compare_digest(
-        (provided_token or "").encode("utf-8"),
+        _header_token_bytes(provided_token or ""),
         expected_token.encode("utf-8"),
     ):
         raise HTTPException(

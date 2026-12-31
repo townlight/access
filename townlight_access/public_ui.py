@@ -185,7 +185,8 @@ def render_staff_page() -> str:
     """Render the staff review workspace for saved Townlight Access work.
 
     The page never embeds the server write token. Staff paste it into a field; it is kept in
-    sessionStorage and sent as the X-Townlight-Access-Write-Token header on save/export only.
+    sessionStorage and sent as the X-Townlight-Access-Write-Token header on saved-review
+    reads, save, and export.
     """
 
     return """<!DOCTYPE html>
@@ -245,7 +246,7 @@ def render_staff_page() -> str:
       <textarea id="body" rows="6">Residents may request an accommodation before the meeting.</textarea>
       <label><input id="altText" type="checkbox" style="width:auto"> Images already have alt text</label>
       <label for="writeToken">Staff write token</label>
-      <input id="writeToken" type="password" autocomplete="off" placeholder="Paste the Townlight Access write token to save or export">
+      <input id="writeToken" type="password" autocomplete="off" placeholder="Paste the Townlight Access write token to load, save, or export">
       <button id="createReview" type="button">Save review</button>
       <div id="createStatus" class="result" role="status" aria-live="polite">
         <p>Saving and exporting require the staff write token. Paste it above; it stays in this browser session only.</p>
@@ -317,8 +318,18 @@ def render_staff_page() -> str:
   }
 
   async function loadReviews() {
-    const payload = await (await fetch("/api/v1/townlight_access/reviews")).json();
+    const response = await fetch("/api/v1/townlight_access/reviews", {
+      headers: { "X-Townlight-Access-Write-Token": currentToken() },
+    });
     reviews.replaceChildren();
+    if (!response.ok) {
+      const message = document.createElement("p");
+      message.className = "muted";
+      message.textContent = "Saved reviews unavailable. Enter a valid staff write token to load the queue.";
+      reviews.appendChild(message);
+      return;
+    }
+    const payload = await response.json();
     if (!payload.reviews || payload.reviews.length === 0) {
       const empty = document.createElement("p");
       empty.className = "muted";
@@ -362,6 +373,10 @@ def render_staff_page() -> str:
     exportResult.appendChild(link);
     link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 1000), {once: true});
   }
+
+  writeToken.addEventListener("change", () => {
+    loadReviews().catch(() => {});
+  });
 
   createReview.addEventListener("click", async () => {
     createReview.disabled = true;

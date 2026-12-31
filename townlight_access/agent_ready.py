@@ -94,7 +94,8 @@ _LLMS_STATUS_SECTION = (
     "`/health` and `/robots.txt` remain available, and the staff workspace and persistence "
     "routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, "
     "`GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, "
-    "`POST /api/v1/townlight_access/reviews/{review_id}/records-export`) keep working.\n"
+    "`POST /api/v1/townlight_access/reviews/{review_id}/records-export`) keep working; all five "
+    "persistence routes still require the `X-Townlight-Access-Write-Token` header.\n"
     "- Public rate limiting uses one shared per-client bucket across discovery (`/llms.txt`, "
     "`/api/v1/public/openapi.json`) and the public routes (`/`, `/ready`, "
     "`/api/v1/townlight_access/readiness`, `/api/v1/townlight_access/integration-contracts`, "
@@ -230,7 +231,7 @@ def _make_llms_wrapper(original: Any) -> Any:
         text = text.replace(
             "- Policy changes and token administration require an authenticated human operator session and are blocked for agent Bearer tokens.",
             "- Policy changes and token administration require an authenticated human operator session and are blocked for agent Bearer tokens.\n"
-            "- Staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) are blocked for agent Bearer tokens. The write token (`X-Townlight-Access-Write-Token`) guards `POST /api/v1/townlight_access/review`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`, and the Agent Access operator routes; the two `GET /reviews` read routes have no token check and are open to any caller with network access, even when public agent access is off.\n"
+            "- Staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) are blocked for agent Bearer tokens. The write token (`X-Townlight-Access-Write-Token`) guards all five persistence routes (`POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) and the Agent Access operator routes; callers without a valid token receive `403` on both reads and writes, even when public agent access is off.\n"
             "- API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for agent Bearer tokens.",
         )
         for route in _PUBLIC_POST_ROUTES:

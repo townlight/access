@@ -25,7 +25,11 @@ The format follows Keep a Changelog, and this project follows Semantic Versionin
 
 ### Changed
 
-- Aligned the pinned shared dependency to `townlight-core==1.3.0.dev5` (commit `4a4d64cf742eeeadfef06dc05e68e6758cc40278`) and updated README, user manual, landing page, and CI verification surfaces accordingly.
+- Aligned the pinned shared dependency to `townlight-core==1.3.0.dev6` (commit `90b54c3c56205173c70246b195e1f9bd1f5bd2a1`) and updated README, user manual, landing page, and CI verification surfaces accordingly.
+
+### Fixed
+
+- Pre-existing debt closure: `GET /api/v1/townlight_access/reviews` and `GET /api/v1/townlight_access/reviews/{review_id}` now require the `X-Townlight-Access-Write-Token` header (`403` without a valid token), the staff page sends the token on saved-review reads and shows an actionable message when unavailable, and non-ASCII write tokens sent as UTF-8 are compared correctly.
 
 ## [0.4.0] - 2026-06-28
 

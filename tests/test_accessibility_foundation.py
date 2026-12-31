@@ -219,7 +219,8 @@ def test_staff_ui_route_is_api_wired_and_contract_aware() -> None:
     assert "Saved review queue" in text
     assert 'fetch("/api/v1/townlight_access/readiness")' in text
     assert 'fetch("/api/v1/townlight_access/integration-contracts")' in text
-    assert 'fetch("/api/v1/townlight_access/reviews")' in text
+    assert 'fetch("/api/v1/townlight_access/reviews", {' in text
+    assert "Saved reviews unavailable. Enter a valid staff write token" in text
     assert 'records-export' in text
     assert "X-Townlight-Access-Write-Token" in text
     assert 'id="writeToken"' in text

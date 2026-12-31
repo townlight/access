@@ -71,12 +71,13 @@ def test_analyze_is_open_and_never_persists(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("TOWNLIGHT_ACCESS_REVIEW_DB_URL", f"sqlite:///{tmp_path / 'analyze.db'}")
     try:
         response = client.post("/api/v1/townlight_access/analyze", json=REVIEW_BODY)
-        listed = client.get("/api/v1/townlight_access/reviews")
+        listed = client.get("/api/v1/townlight_access/reviews", headers=VALID_HEADER)
     finally:
         main_module._dispose_review_repository()
         main_module._review_db_url = None
 
     assert response.status_code == 200
+    assert listed.status_code == 200
     assert response.json()["persisted"] is False
     assert listed.json()["count"] == 0  # analyze wrote nothing
 

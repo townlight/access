@@ -129,7 +129,7 @@ This is **v0.5.0, an early release** we’re being upfront about. It’s solid e
 
 ### Overview
 
-The standalone Townlight Access service uses Python/FastAPI and the pinned **Townlight Core 1.3.0.dev5** source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
+The standalone Townlight Access service uses Python/FastAPI and the pinned **Townlight Core 1.3.0.dev6** source. Its deterministic checks do not call a model. The Windows app has a separate authenticated native bridge and local-model path for review advice, rewrite and translation drafts. Those drafts require human review.
 
 ### Deployment architecture
 
@@ -150,7 +150,7 @@ flowchart TB
   StaffUI --> CA
   CA -->|"DATABASE_URL → townlight_access schema"| PG
   Peers --> PG
-  CA -->|"depends on"| Core["Townlight Core 1.3.0.dev5"]
+  CA -->|"depends on"| Core["Townlight Core 1.3.0.dev6"]
   CA -. "records-export hand-off" .-> Records["Townlight Records"]
   Sup -. "wholesale backup of Data/ (incl. Data/postgres)" .-> Backup[("Backup folder")]
 ```
@@ -252,11 +252,11 @@ erDiagram
 | `POST /api/v1/townlight_access/tagged-pdf` | — | no | Tagged-PDF heading expectations |
 | `POST /api/v1/townlight_access/export` | — | no | Records-ready export checklist (stateless) |
 
-**Token-guarded writes** require the `X-Townlight-Access-Write-Token` header matching `TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN` (compared in constant time). Missing/invalid → `403`; guard not configured → `503` (fails closed). The server token is never embedded in served HTML — the staff page provides a field where an operator pastes it; it is kept only in the browser session.
+**Token-guarded persistence** requires the `X-Townlight-Access-Write-Token` header matching `TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN` (compared in constant time on UTF-8 bytes; non-ASCII tokens sent as UTF-8 are supported) for both reads (`GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`) and writes (`POST /api/v1/townlight_access/review`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`). Missing/invalid → `403`; guard not configured → `503` (fails closed). The server token is never embedded in served HTML — the staff page provides a field where an operator pastes it; it is kept only in the browser session and sent on saved-review reads, save, and export.
 
 ### Security
 
-- **Authentication boundary:** persistence-write routes require the trusted-write token; read and stateless-analysis routes are open. The desktop supervisor binds the service to the local machine.
+- **Authentication boundary:** all persistence routes (both reads and writes) require the trusted-write token; stateless-analysis and public read routes are open. The desktop supervisor binds the service to the local machine.
 - **Audit trail:** every persistent write/export writes an `audit_events` row (action, subject, actor, timestamp). `review.create` is committed atomically with the review record.
 - **Determinism:** no model/LLM calls and no outbound network calls; checks are pure functions.
 - **Backups:** review and audit data live in the shared Postgres cluster, captured by the supervisor’s wholesale `Data/` backup. Durability is covered by the test suite (a Postgres reconnect round-trip for the default store; a SQLite file backup/restore round-trip for the dev fallback).
@@ -288,10 +288,10 @@ Townlight Access implements the [ForkCommons Agent-Ready Standard v1.0](https://
 - Public routes: `GET /`, `GET /health`, `GET /ready`, `GET /api/v1/townlight_access/readiness`, `GET /api/v1/townlight_access/integration-contracts`, `GET /townlight_access`, and the public accessibility helper POST routes `POST /api/v1/townlight_access/analyze`, `POST /api/v1/townlight_access/plain-language`, `POST /api/v1/townlight_access/language-variant`, `POST /api/v1/townlight_access/forms`, `POST /api/v1/townlight_access/publishing-workflow`, `POST /api/v1/townlight_access/ada-title-ii`, `POST /api/v1/townlight_access/tagged-pdf`, and `POST /api/v1/townlight_access/export` (the POST-only routes are excluded from the public OpenAPI schema).
 - Operator controls (human operator write-token session only; API-only on unreleased `main`, dedicated UI/CLI pending): `/api/v1/agent/policy`, `/api/v1/agent/tokens`, `DELETE /api/v1/agent/tokens/{id}`, `/api/v1/agent/audit`.
 - Delegated agent MCP endpoint: `POST /api/v1/agent/mcp` (default off; scoped `Authorization: Bearer tl_agent_...` tokens; tool `access_health`).
-- Human-only gates: the staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`), Agent Access policy/token/audit controls, and API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for delegated agent Bearer tokens. The two read routes (`GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`) have no token check and are open to any caller with network access, even when public agent access is off.
-- Turning public agent access off also blocks the shared public routes `/`, `/ready`, `/api/v1/townlight_access/readiness`, `/api/v1/townlight_access/integration-contracts`, `/townlight_access`, and the public accessibility helper POST routes for human visitors until it is turned back on; `/health` and `/robots.txt` remain available, and the staff workspace and persistence routes keep working. Public rate limiting uses one shared per-client bucket across discovery and the public routes (default 60 requests/minute, `TOWNLIGHT_ACCESS_AGENT_RATE_LIMIT_PER_MINUTE`).
+- Human-only gates: the staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`), Agent Access policy/token/audit controls, and API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for delegated agent Bearer tokens. All five persistence routes require the `X-Townlight-Access-Write-Token` header (both reads and writes); callers without a valid token receive `403`, even when public agent access is off.
+- Turning public agent access off also blocks the shared public routes `/`, `/ready`, `/api/v1/townlight_access/readiness`, `/api/v1/townlight_access/integration-contracts`, `/townlight_access`, and the public accessibility helper POST routes for human visitors until it is turned back on; `/health` and `/robots.txt` remain available, and the staff workspace and persistence routes keep working (the persistence routes still require the write token). Public rate limiting uses one shared per-client bucket across discovery and the public routes (default 60 requests/minute, `TOWNLIGHT_ACCESS_AGENT_RATE_LIMIT_PER_MINUTE`).
 
-The existing `X-Townlight-Access-Write-Token` header (`TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN`) gates the persistent write routes (`POST /api/v1/townlight_access/review`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) and the Agent Access operator routes; the two `GET /api/v1/townlight_access/reviews` read routes are open to any caller with network access, even when public agent access is off. The write token proves possession of the shared token and does not establish an individual staff identity. These Agent Access controls are part of the unreleased standalone service API on `main`, not the Windows app. See [docs/AGENT-API.md](docs/AGENT-API.md) and [install-manifest.json](install-manifest.json).
+The existing `X-Townlight-Access-Write-Token` header (`TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN`) gates all five persistence routes (`POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) and the Agent Access operator routes; callers without a valid token receive `403` on both reads and writes, even when public agent access is off. The write token proves possession of the shared token and does not establish an individual staff identity. These Agent Access controls are part of the unreleased standalone service API on `main`, not the Windows app. See [docs/AGENT-API.md](docs/AGENT-API.md) and [install-manifest.json](install-manifest.json).
 
 ## Source package installation
 
@@ -305,7 +305,7 @@ with your locally built wheel directory from the matching pinned source and veri
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 $wheelDir = (Resolve-Path '<built-wheel-directory>').Path
-python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev5-py3-none-any.whl')
+python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev6-py3-none-any.whl')
 python -m pip install (Join-Path $wheelDir 'townlight_access-0.5.0-py3-none-any.whl')
 python -c "import townlight_access; from importlib.metadata import version; print(version('townlight-access'))"
 ```
