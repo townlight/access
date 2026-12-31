@@ -19,6 +19,14 @@ The format follows Keep a Changelog, and this project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- ForkCommons Agent-Ready Standard v1.0 wiring (`townlight_access/agent_ready.py`): runtime discovery endpoints (`/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`), operator-managed public-agent policy and shared per-client rate limit, scoped delegated Bearer tokens, the `POST /api/v1/agent/mcp` JSON-RPC endpoint with the `access_health` tool, persisted bounded agent audit log, human-only gates for the staff workspace/persistence routes and agent administration, `install-manifest.json`, `docs/AGENT-API.md`, `docs/llms.txt`, and regression tests.
+
+### Changed
+
+- Aligned the pinned shared dependency to `townlight-core==1.3.0.dev5` (commit `4a4d64cf742eeeadfef06dc05e68e6758cc40278`) and updated README, user manual, landing page, and CI verification surfaces accordingly.
+
 ## [0.4.0] - 2026-06-28
 
 City-core hardening: closes probe gaps #2 (authz), #3 (audit), and #4 (backup/restore), and makes the shared CivicCore PostgreSQL the default review store.

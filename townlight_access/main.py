@@ -18,6 +18,7 @@ from townlight_access.access_review import (
     StoredAccessibilityReview,
     review_accessibility,
 )
+from townlight_access.agent_ready import mount_access_agent_ready
 from townlight_access.exports import build_accessible_export
 from townlight_access.multilingual import create_language_variant
 from townlight_access.plain_language import rewrite_plain_language
@@ -396,7 +397,10 @@ def _authorize_persistent_write(provided_token: str | None) -> None:
                 "fix": "Set TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN before enabling persistence-backed writes.",
             },
         )
-    if not hmac.compare_digest(provided_token or "", expected_token):
+    if not hmac.compare_digest(
+        (provided_token or "").encode("utf-8"),
+        expected_token.encode("utf-8"),
+    ):
         raise HTTPException(
             status_code=403,
             detail={
@@ -498,3 +502,6 @@ def _stored_review_summary(stored: StoredAccessibilityReview) -> dict[str, objec
         "finding_count": len(stored.findings),
         "created_at": stored.created_at.isoformat(),
     }
+
+
+mount_access_agent_ready(app)
