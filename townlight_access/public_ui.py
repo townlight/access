@@ -296,12 +296,22 @@ def render_staff_page() -> str:
   }
 
   async function loadReadiness() {
-    const payload = await (await fetch("/api/v1/townlight_access/readiness")).json();
+    const response = await fetch("/api/v1/townlight_access/readiness");
+    if (!response.ok) {
+      replaceWithText(readiness, "Status not available", "Status is not available. Public access is off or busy.", true);
+      return;
+    }
+    const payload = await response.json();
     replaceWithText(readiness, payload.ready ? "Ready" : "Needs setup", payload.ready ? `Review database ready. Saved reviews: ${payload.review_count}.` : (payload.blockers || []).join(" "), !payload.ready);
   }
 
   async function loadContracts() {
-    const payload = await (await fetch("/api/v1/townlight_access/integration-contracts")).json();
+    const response = await fetch("/api/v1/townlight_access/integration-contracts");
+    if (!response.ok) {
+      replaceWithText(contracts, "Contracts not available", "Status is not available. Public access is off or busy.", true);
+      return;
+    }
+    const payload = await response.json();
     const names = (payload.provides || []).map((item) => item.contract).join(", ");
     replaceWithText(contracts, "Contracts published", names || "No contracts published.", false);
   }

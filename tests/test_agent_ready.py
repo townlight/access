@@ -265,6 +265,13 @@ def test_public_agents_off_switch_and_staff_routes_still_work() -> None:
     )
     assert exported.status_code == 200, exported.text
 
+    # The staff page still loads when OFF and reports that readiness/contracts status is unavailable.
+    staff_html = public_client.get("/townlight_access/staff").text
+    assert "Status is not available. Public access is off or busy." in staff_html
+    assert staff_html.count("if (!response.ok)") >= 2
+    assert public_client.get("/api/v1/townlight_access/readiness").status_code == 403
+    assert public_client.get("/api/v1/townlight_access/integration-contracts").status_code == 403
+
 
 def test_public_rate_limit_and_health_exemption() -> None:
     operator_client = _operator_client()
