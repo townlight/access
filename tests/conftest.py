@@ -1,7 +1,15 @@
 import os
+import tempfile
+from pathlib import Path
 
 import pytest
 
+os.environ.pop("TOWNLIGHT_PROFILE_ROOT", None)
+os.environ["TOWNLIGHT_ACCESS_AGENT_ACCESS_PATH"] = str(
+    Path(tempfile.gettempdir())
+    / "townlight-agent-access"
+    / f"townlight-access-test-{os.getpid()}.json"
+)
 os.environ.setdefault("TOWNLIGHT_ACCESS_TESTING", "1")
 
 import townlight_access.main as main_module

@@ -397,7 +397,10 @@ def _authorize_persistent_write(provided_token: str | None) -> None:
                 "fix": "Set TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN before enabling persistence-backed writes.",
             },
         )
-    if not hmac.compare_digest(provided_token or "", expected_token):
+    if not hmac.compare_digest(
+        (provided_token or "").encode("utf-8"),
+        expected_token.encode("utf-8"),
+    ):
         raise HTTPException(
             status_code=403,
             detail={

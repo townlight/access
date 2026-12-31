@@ -31,7 +31,7 @@ Standard: ForkCommons Agent-Ready Standard v1.0
 
 ## Human-Only Gates
 - Policy changes and token administration require an authenticated human operator session and are blocked for agent Bearer tokens.
-- Staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) are blocked for agent Bearer tokens.
+- Staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) are blocked for agent Bearer tokens. The write token (`X-Townlight-Access-Write-Token`) guards `POST /api/v1/townlight_access/review`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`, and the Agent Access operator routes; the two `GET /reviews` read routes have no token check and are open to any caller with network access, even when public agent access is off.
 - API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for agent Bearer tokens.
 
 ## Operator Control Surface Status

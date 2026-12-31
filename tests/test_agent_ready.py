@@ -128,13 +128,14 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     for route in PUBLIC_POST_ROUTES:
         assert f"- POST `{route}`\n" in llms.text, route
         assert f"- `{route}`\n" not in llms.text, route
-    assert "operator controls are API-only on unreleased main; dedicated UI/CLI pending" in llms.text
+    assert "operator controls are API-only on unreleased `main`, dedicated UI/CLI pending" in llms.text
     assert "Policy changes and token administration" in llms.text
     assert "Municipal publication windows" not in llms.text
     assert "host module supplies operator UI controls" not in llms.text
     assert "## Operator Control Surface Status" in llms.text
     assert "Turning public agent access off also returns 403" in llms.text
     assert "Staff workspace and persisted accessibility review routes" in llms.text
+    assert "the two `GET /reviews` read routes have no token check" in llms.text
     assert "API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for agent Bearer tokens." in llms.text
 
     public_openapi = client.get("/api/v1/public/openapi.json")
@@ -165,6 +166,7 @@ def test_discovery_endpoints_and_public_openapi() -> None:
         assert route in full_paths, f"runtime app missing public route {route}"
 
     static_llms = (REPO_ROOT / "docs" / "llms.txt").read_text(encoding="utf-8")
+    assert llms.text.splitlines() == static_llms.splitlines()
     static_api = (REPO_ROOT / "docs" / "AGENT-API.md").read_text(encoding="utf-8")
     for route in PUBLIC_ROUTES:
         assert route in static_llms
@@ -248,7 +250,20 @@ def test_public_agents_off_switch_and_staff_routes_still_work() -> None:
         json=REVIEW_PAYLOAD,
     )
     assert saved.status_code == 200, saved.text
-    assert saved.json()["review_id"]
+    review_id = saved.json()["review_id"]
+    assert review_id
+
+    # The two review read routes have no token check and remain open even when OFF.
+    listed = public_client.get("/api/v1/townlight_access/reviews")
+    assert listed.status_code == 200, listed.text
+    assert any(item["review_id"] == review_id for item in listed.json()["reviews"])
+    fetched = public_client.get(f"/api/v1/townlight_access/reviews/{review_id}")
+    assert fetched.status_code == 200, fetched.text
+    exported = public_client.post(
+        f"/api/v1/townlight_access/reviews/{review_id}/records-export",
+        headers=OPERATOR_HEADERS,
+    )
+    assert exported.status_code == 200, exported.text
 
 
 def test_public_rate_limit_and_health_exemption() -> None:
@@ -468,6 +483,13 @@ def test_operator_requires_human_write_token_session_in_default_mode() -> None:
     client = _client("198.51.100.26")
     response = client.get("/api/v1/agent/policy")
     assert response.status_code == 403
+
+    non_ascii = client.put(
+        "/api/v1/agent/policy",
+        headers={b"X-Townlight-Access-Write-Token": "wéird-token".encode()},
+        json={"public_agents_enabled": True},
+    )
+    assert non_ascii.status_code == 403
 
     app.dependency_overrides[require_agent_operator] = lambda: "access-write-token"
     try:

@@ -217,7 +217,11 @@ def _make_llms_wrapper(original: Any) -> Any:
         text = response.body.decode("utf-8")
         text = text.replace(
             "host module supplies operator UI controls",
-            "operator controls are API-only on unreleased main; dedicated UI/CLI pending",
+            "operator controls are API-only on unreleased `main`, dedicated UI/CLI pending",
+        )
+        text = text.replace(
+            "- Operator controls (human operator session only): ",
+            "- Operator controls (human operator session only; API-only on unreleased `main`, dedicated UI/CLI pending): ",
         )
         text = text.replace(
             "Municipal publication windows, policy changes, and token administration",
@@ -226,13 +230,21 @@ def _make_llms_wrapper(original: Any) -> Any:
         text = text.replace(
             "- Policy changes and token administration require an authenticated human operator session and are blocked for agent Bearer tokens.",
             "- Policy changes and token administration require an authenticated human operator session and are blocked for agent Bearer tokens.\n"
-            "- Staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) are blocked for agent Bearer tokens.\n"
+            "- Staff workspace and persisted accessibility review routes (`/townlight_access/staff`, `POST /api/v1/townlight_access/review`, `GET /api/v1/townlight_access/reviews`, `GET /api/v1/townlight_access/reviews/{review_id}`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`) are blocked for agent Bearer tokens. The write token (`X-Townlight-Access-Write-Token`) guards `POST /api/v1/townlight_access/review`, `POST /api/v1/townlight_access/reviews/{review_id}/records-export`, and the Agent Access operator routes; the two `GET /reviews` read routes have no token check and are open to any caller with network access, even when public agent access is off.\n"
             "- API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for agent Bearer tokens.",
         )
         for route in _PUBLIC_POST_ROUTES:
             text = text.replace(f"- `{route}`\n", f"- POST `{route}`\n")
         if "## Operator Control Surface Status" not in text:
-            text = text.rstrip("\n") + "\n" + _LLMS_STATUS_SECTION
+            status_block = _LLMS_STATUS_SECTION.lstrip("\n")
+            if "## References" in text:
+                text = text.replace("## References", status_block + "\n## References", 1)
+            else:
+                text = text.rstrip("\n") + "\n" + _LLMS_STATUS_SECTION
+        if "- Agent API guide:" not in text:
+            text = text.rstrip("\n") + (
+                "\n- Agent API guide: https://github.com/townlight/access/blob/main/docs/AGENT-API.md\n"
+            )
         return PlainTextResponse(
             text,
             status_code=response.status_code,

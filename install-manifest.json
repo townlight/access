@@ -43,7 +43,7 @@
     "audit_endpoint": "/api/v1/agent/audit"
   },
   "human_only_gates": [
-    "Staff workspace and persisted accessibility review routes (/townlight_access/staff, /api/v1/townlight_access/review, /api/v1/townlight_access/reviews, /api/v1/townlight_access/reviews/{review_id}, /api/v1/townlight_access/reviews/{review_id}/records-export)",
+    "Staff workspace and persisted accessibility review routes (/townlight_access/staff, /api/v1/townlight_access/review, /api/v1/townlight_access/reviews, /api/v1/townlight_access/reviews/{review_id}, /api/v1/townlight_access/reviews/{review_id}/records-export); write token guards POST /review, POST records-export, and operator routes; GET /reviews read routes have no token check and are open to any caller with network access, even when public agent access is off",
     "Agent Access policy, token, and audit administration (/api/v1/agent/policy, /api/v1/agent/tokens, /api/v1/agent/audit)",
     "API docs (/openapi.json, /docs, /redoc); agent tokens blocked"
   ]
