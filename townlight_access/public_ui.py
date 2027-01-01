@@ -249,7 +249,7 @@ def render_staff_page() -> str:
       <input id="writeToken" type="password" autocomplete="off" placeholder="Paste the Townlight Access write token to load, save, or export">
       <button id="createReview" type="button">Save review</button>
       <div id="createStatus" class="result" role="status" aria-live="polite">
-        <p>Saving and exporting require the staff write token. Paste it above; it stays in this browser session only.</p>
+        <p>Loading, saving and exporting saved reviews require the staff write token. Paste it above; it stays in this browser session only.</p>
       </div>
     </article>
     <article class="panel">
@@ -330,6 +330,7 @@ def render_staff_page() -> str:
       replaceWithText(reviews, "Saved reviews unavailable", error.message || "Check Townlight Access service health.", true);
       return;
     }
+    reviews.className = "result";
     reviews.replaceChildren();
     if (!response.ok) {
       const message = document.createElement("p");
@@ -343,7 +344,12 @@ def render_staff_page() -> str:
         "Saved reviews unavailable. Enter a valid staff write token to load the queue.";
       try {
         const payload = await response.json();
-        if (payload.detail && payload.detail.message) detail = payload.detail.message;
+        if (payload.detail && payload.detail.message) {
+          detail = payload.detail.message;
+          // An unconfigured guard answers 503 with the one string that tells the operator
+          // what to set. Showing only the message sends them back to the token field.
+          if (payload.detail.fix) detail = `${detail} ${payload.detail.fix}`;
+        }
       } catch (parseError) {
         detail = `Saved reviews unavailable. The service returned HTTP ${response.status}.`;
       }

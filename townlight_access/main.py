@@ -408,15 +408,24 @@ def _expected_token_bytes(expected_token: str) -> list[bytes]:
     """The byte forms a correct header value can arrive as.
 
     HTTP header values travel as octets and Starlette decodes request headers as latin-1.
-    A browser `fetch` therefore sends a non-ASCII token as its UTF-8 bytes, which reach this
-    process re-decoded as latin-1; a raw client that sends the UTF-8 bytes directly arrives
-    the same way. A client that percent-free latin-1-encodes the token arrives as latin-1 too.
-    Both forms are accepted so the same configured token works from a browser page and from a
-    script, and the comparison stays constant-time per candidate form.
+    A browser `fetch` encodes a non-ASCII header value as latin-1, so the UTF-8 bytes of the
+    token reach this process re-decoded as latin-1; a raw client that writes the UTF-8 bytes
+    directly arrives the same way. A client that latin-1-encodes the token arrives as latin-1.
+
+    Both byte forms are therefore accepted, and the comparison stays constant-time per form.
+
+    The latin-1 form is only added when the token actually encodes to latin-1. Encoding with
+    `errors="ignore"` would silently drop every character outside latin-1 and leave the
+    surviving fragment as an accepted token, so a configured token such as `пароль1` would also
+    admit the bare header `1`. A token containing characters outside latin-1 therefore has
+    exactly one accepted wire form: its UTF-8 bytes.
     """
 
     forms = [expected_token.encode("utf-8")]
-    latin_one = expected_token.encode("latin-1", errors="ignore")
+    try:
+        latin_one = expected_token.encode("latin-1")
+    except UnicodeEncodeError:
+        return forms
     if latin_one and latin_one not in forms:
         forms.append(latin_one)
     return forms

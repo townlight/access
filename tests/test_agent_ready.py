@@ -681,10 +681,15 @@ HEADER = "X-Townlight-Access-Write-Token"
 
 
 def test_latin1_decoded_header_form_is_accepted_and_wrong_tokens_are_not() -> None:
-    """A browser fetch sends the token's UTF-8 bytes; Starlette decodes headers as latin-1.
+    """A browser fetch latin-1-encodes a non-ASCII header value; Starlette decodes as latin-1.
 
-    The server therefore sees a mangled string, not the configured token. Comparing that
-    string against the configured token used to reject every non-ASCII token as wrong.
+    The UTF-8 bytes of the token therefore reach the server re-decoded as latin-1, so the
+    server sees a mangled string rather than the configured token. Comparing that string
+    against the configured token used to reject every non-ASCII token as wrong.
+
+    Note the consequence for the staff page: a token holding characters outside latin-1
+    cannot be put on the wire by `fetch` at all, so such a token must be configured in
+    latin-1 or the page cannot use it.
     """
 
     configured = "tök-token"
@@ -715,6 +720,48 @@ def test_latin1_decoded_header_form_is_accepted_and_wrong_tokens_are_not() -> No
         assert refused.status_code == 403
         blank = client.get("/api/v1/townlight_access/reviews", headers=[(HEADER.encode(), b"")])
         assert blank.status_code == 403
+
+
+def test_non_latin1_token_does_not_admit_its_surviving_fragment() -> None:
+    """A token with characters outside latin-1 must not be matched by a fragment of itself.
+
+    Building the latin-1 candidate form with `errors="ignore"` silently dropped every
+    character outside latin-1, so the configured token `пароль1` also accepted the bare
+    header `1` - an authentication bypass on every guarded persistence route. The latin-1
+    form is now skipped when it cannot be encoded, leaving the UTF-8 bytes as the only
+    accepted wire form for such a token.
+    """
+
+    for configured, fragment in (
+        ("пароль1", "1"),
+        ("日本語の長い秘密トークン2027", "2027"),
+    ):
+        # The unit-level claim: the fragment is not one of the accepted forms.
+        assert _token_matches(fragment, configured) is False
+        assert _token_matches(configured, configured) is True
+
+        # On the real wire, for a read route and for a write route.
+        client = _client("198.51.100.63")
+        with _trusted_token(configured):
+            wire = configured.encode("utf-8")
+            accepted = client.get(
+                "/api/v1/townlight_access/reviews",
+                headers=[(HEADER.encode(), wire)],
+            )
+            assert accepted.status_code == 200, accepted.text
+
+            refused = client.get(
+                "/api/v1/townlight_access/reviews",
+                headers=[(HEADER.encode(), fragment.encode("utf-8"))],
+            )
+            assert refused.status_code == 403, refused.text
+
+            written = client.post(
+                "/api/v1/townlight_access/review",
+                headers={HEADER: fragment},
+                json=REVIEW_PAYLOAD,
+            )
+            assert written.status_code == 403, written.text
 
 
 def test_unconfigured_write_token_fails_closed_on_every_persistence_route(

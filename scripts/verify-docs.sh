@@ -95,7 +95,7 @@ echo "==> Saved-review read routes must be documented as token-guarded"
 # deliberately excluded (an earlier version of this check flagged prose and failed).
 # The leading character class allows the "|" of a markdown table row and the
 # indentation of the plain-text tables in README.txt and USER-MANUAL.txt.
-read_route_row_re='^[[:space:]|]*`?GET /api/v1/townlight_access/reviews([[:space:]`|]|$)'
+read_route_row_re='^[[:space:]|]*`?GET /api/v1/townlight_access/reviews([[:space:]`/|]|$)'
 for file in "README.md" "README.txt" "USER-MANUAL.md" "USER-MANUAL.txt"; do
   rows=$(grep -E "$read_route_row_re" "$file" || true)
   if [ -z "$rows" ]; then
