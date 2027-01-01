@@ -475,11 +475,11 @@ def _sync_database_url(url: str) -> str:
 
 def _review_database_url() -> str | None:
     # Explicit per-module override wins (dev SQLite or a pre-built Postgres URL).
-    configured = os.environ.get("TOWNLIGHT_ACCESS_REVIEW_DB_URL")
+    configured = (os.environ.get("TOWNLIGHT_ACCESS_REVIEW_DB_URL") or "").strip()
     if configured:
         return _sync_database_url(configured)
     # Default to the shared TownlightCore Postgres the desktop supervisor injects.
-    supervisor_url = os.environ.get("DATABASE_URL")
+    supervisor_url = (os.environ.get("DATABASE_URL") or "").strip()
     if supervisor_url:
         return _sync_database_url(supervisor_url)
     # ponytail: SQLite is the explicit dev fallback only when no shared Postgres is configured.
