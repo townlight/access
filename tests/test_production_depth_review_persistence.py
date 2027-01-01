@@ -8,6 +8,7 @@ from townlight_access.access_review import SCHEMA_VERSION, AccessibilityReviewRe
 from townlight_access.main import app
 
 client = TestClient(app)
+WRITE_HEADERS = {"X-Townlight-Access-Write-Token": "test-write-token"}
 
 
 def test_accessibility_review_records_persist_findings(tmp_path) -> None:
@@ -81,7 +82,9 @@ def test_api_persists_and_retrieves_review_records(monkeypatch, tmp_path) -> Non
             headers={"X-Townlight-Access-Write-Token": "test-write-token"},
         )
         review_id = create_response.json()["review_id"]
-        get_response = client.get(f"/api/v1/townlight_access/reviews/{review_id}")
+        get_response = client.get(
+            f"/api/v1/townlight_access/reviews/{review_id}", headers=WRITE_HEADERS
+        )
     finally:
         main_module._dispose_review_repository()
         main_module._review_db_url = None
@@ -143,7 +146,10 @@ def test_review_record_lookup_reports_missing_record(monkeypatch, tmp_path) -> N
     monkeypatch.setenv("TOWNLIGHT_ACCESS_REVIEW_DB_URL", f"sqlite:///{db_path}")
 
     try:
-        response = client.get("/api/v1/townlight_access/reviews/00000000-0000-4000-8000-000000000000")
+        response = client.get(
+            "/api/v1/townlight_access/reviews/00000000-0000-4000-8000-000000000000",
+            headers=WRITE_HEADERS,
+        )
     finally:
         main_module._dispose_review_repository()
         main_module._review_db_url = None
@@ -158,7 +164,9 @@ def test_review_record_lookup_uses_default_database(monkeypatch, tmp_path) -> No
     monkeypatch.setenv("TOWNLIGHT_ACCESS_DATA_DIR", str(tmp_path / "default-data"))
 
     try:
-        response = client.get("/api/v1/townlight_access/reviews/not-configured")
+        response = client.get(
+            "/api/v1/townlight_access/reviews/not-configured", headers=WRITE_HEADERS
+        )
     finally:
         main_module._dispose_review_repository()
         main_module._review_db_url = None
@@ -183,7 +191,7 @@ def test_review_list_and_records_export_contract(monkeypatch, tmp_path) -> None:
             headers={"X-Townlight-Access-Write-Token": "test-write-token"},
         )
         review_id = create_response.json()["review_id"]
-        list_response = client.get("/api/v1/townlight_access/reviews")
+        list_response = client.get("/api/v1/townlight_access/reviews", headers=WRITE_HEADERS)
         export_response = client.post(
             f"/api/v1/townlight_access/reviews/{review_id}/records-export",
             headers={"X-Townlight-Access-Write-Token": "test-write-token"},

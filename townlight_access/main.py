@@ -204,7 +204,11 @@ def accessibility_review(
 
 
 @app.get("/api/v1/townlight_access/reviews")
-def list_accessibility_reviews(limit: int = 25) -> dict[str, object]:
+def list_accessibility_reviews(
+    limit: int = 25,
+    x_townlight_access_write_token: str | None = Header(default=None),
+) -> dict[str, object]:
+    _authorize_persistent_write(x_townlight_access_write_token)
     reviews = _get_review_repository().list_reviews(limit=limit)
     return {
         "status": "ok",
@@ -214,7 +218,11 @@ def list_accessibility_reviews(limit: int = 25) -> dict[str, object]:
 
 
 @app.get("/api/v1/townlight_access/reviews/{review_id}")
-def get_accessibility_review(review_id: str) -> dict[str, object]:
+def get_accessibility_review(
+    review_id: str,
+    x_townlight_access_write_token: str | None = Header(default=None),
+) -> dict[str, object]:
+    _authorize_persistent_write(x_townlight_access_write_token)
     stored = _get_review_repository().get_review(review_id)
     if stored is None:
         raise HTTPException(
@@ -387,6 +395,49 @@ def _trusted_write_token() -> str | None:
     return os.environ.get("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN")
 
 
+def _header_token_bytes(value: str) -> bytes:
+    """Recover the raw header bytes so UTF-8 non-ASCII tokens compare correctly."""
+
+    try:
+        return value.encode("latin-1")
+    except UnicodeEncodeError:
+        return value.encode("utf-8")
+
+
+def _expected_token_bytes(expected_token: str) -> list[bytes]:
+    """The byte forms a correct header value can arrive as.
+
+    HTTP header values travel as octets and Starlette decodes request headers as latin-1.
+    A browser `fetch` encodes a non-ASCII header value as latin-1, so the UTF-8 bytes of the
+    token reach this process re-decoded as latin-1; a raw client that writes the UTF-8 bytes
+    directly arrives the same way. A client that latin-1-encodes the token arrives as latin-1.
+
+    Both byte forms are therefore accepted, and the comparison stays constant-time per form.
+
+    The latin-1 form is only added when the token actually encodes to latin-1. Encoding with
+    `errors="ignore"` would silently drop every character outside latin-1 and leave the
+    surviving fragment as an accepted token, so a configured token such as `пароль1` would also
+    admit the bare header `1`. A token containing characters outside latin-1 therefore has
+    exactly one accepted wire form: its UTF-8 bytes.
+    """
+
+    forms = [expected_token.encode("utf-8")]
+    try:
+        latin_one = expected_token.encode("latin-1")
+    except UnicodeEncodeError:
+        return forms
+    if latin_one and latin_one not in forms:
+        forms.append(latin_one)
+    return forms
+
+
+def _token_matches(provided_token: str, expected_token: str) -> bool:
+    """Constant-time comparison of the provided header against every accepted byte form."""
+
+    provided = _header_token_bytes(provided_token)
+    return any(hmac.compare_digest(provided, form) for form in _expected_token_bytes(expected_token))
+
+
 def _authorize_persistent_write(provided_token: str | None) -> None:
     expected_token = _trusted_write_token()
     if not expected_token:
@@ -397,10 +448,7 @@ def _authorize_persistent_write(provided_token: str | None) -> None:
                 "fix": "Set TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN before enabling persistence-backed writes.",
             },
         )
-    if not hmac.compare_digest(
-        (provided_token or "").encode("utf-8"),
-        expected_token.encode("utf-8"),
-    ):
+    if not _token_matches(provided_token or "", expected_token):
         raise HTTPException(
             status_code=403,
             detail={

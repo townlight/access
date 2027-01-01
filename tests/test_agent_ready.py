@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,20 @@ from townlight_access.agent_ready import (
     require_agent_operator,
     resolve_agent_access_path,
 )
-from townlight_access.main import app
+from townlight_access.main import _token_matches, app
+
+
+@contextlib.contextmanager
+def _trusted_token(value: str):
+    previous = os.environ.get("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN")
+    os.environ["TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN"] = value
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", None)
+        else:
+            os.environ["TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN"] = previous
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OPERATOR_HEADERS = {"X-Townlight-Access-Write-Token": "test-write-token"}
@@ -135,7 +149,7 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     assert "## Operator Control Surface Status" in llms.text
     assert "Turning public agent access off also returns 403" in llms.text
     assert "Staff workspace and persisted accessibility review routes" in llms.text
-    assert "the two `GET /reviews` read routes have no token check" in llms.text
+    assert "The write token (`X-Townlight-Access-Write-Token`) guards all four persistence routes" in llms.text
     assert "API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for agent Bearer tokens." in llms.text
 
     public_openapi = client.get("/api/v1/public/openapi.json")
@@ -178,7 +192,7 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     assert "Policy changes and token administration" in static_llms
     assert "## Operator Control Surface Status" in static_llms
     assert "townlight_core_version" in static_api
-    assert "1.3.0.dev5" in static_api
+    assert "1.3.0.dev6" in static_api
     assert "TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN" in static_api
     assert "townlight-access.json" in static_api
 
@@ -253,11 +267,15 @@ def test_public_agents_off_switch_and_staff_routes_still_work() -> None:
     review_id = saved.json()["review_id"]
     assert review_id
 
-    # The two review read routes have no token check and remain open even when OFF.
-    listed = public_client.get("/api/v1/townlight_access/reviews")
+    # All four persistence routes require the write token even when OFF.
+    assert public_client.get("/api/v1/townlight_access/reviews").status_code == 403
+    assert public_client.get(f"/api/v1/townlight_access/reviews/{review_id}").status_code == 403
+    listed = public_client.get("/api/v1/townlight_access/reviews", headers=OPERATOR_HEADERS)
     assert listed.status_code == 200, listed.text
     assert any(item["review_id"] == review_id for item in listed.json()["reviews"])
-    fetched = public_client.get(f"/api/v1/townlight_access/reviews/{review_id}")
+    fetched = public_client.get(
+        f"/api/v1/townlight_access/reviews/{review_id}", headers=OPERATOR_HEADERS
+    )
     assert fetched.status_code == 200, fetched.text
     exported = public_client.post(
         f"/api/v1/townlight_access/reviews/{review_id}/records-export",
@@ -314,7 +332,7 @@ def test_public_rate_limit_and_health_exemption() -> None:
     # Staff and persistence routes are not subject to the public bucket.
     staff_page = client.get("/townlight_access/staff")
     assert staff_page.status_code == 200
-    reviews = client.get("/api/v1/townlight_access/reviews")
+    reviews = client.get("/api/v1/townlight_access/reviews", headers=OPERATOR_HEADERS)
     assert reviews.status_code == 200
 
     # A different client address gets its own bucket.
@@ -640,3 +658,384 @@ def test_trusted_proxy_isolates_resident_public_rate_limit_buckets() -> None:
     )
     assert second.status_code == 429
     assert second.json()["error"]["code"] == "public_rate_limited"
+
+
+def test_non_ascii_write_token_succeeds_when_sent_as_utf8(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", "tök-token")
+    client = _client("198.51.100.27")
+    ok = client.get(
+        "/api/v1/townlight_access/reviews",
+        headers={b"X-Townlight-Access-Write-Token": "tök-token".encode()},
+    )
+    assert ok.status_code == 200, ok.text
+    wrong = client.get(
+        "/api/v1/townlight_access/reviews",
+        headers={b"X-Townlight-Access-Write-Token": "tök-token-x".encode()},
+    )
+    assert wrong.status_code == 403
+
+
+HEADER = "X-Townlight-Access-Write-Token"
+
+
+def test_latin1_decoded_header_form_is_accepted_and_wrong_tokens_are_not() -> None:
+    """A browser fetch latin-1-encodes a non-ASCII header value; Starlette decodes as latin-1.
+
+    The UTF-8 bytes of the token therefore reach the server re-decoded as latin-1, so the
+    server sees a mangled string rather than the configured token. Comparing that string
+    against the configured token used to reject every non-ASCII token as wrong.
+
+    Note the consequence for the staff page: a token holding characters outside latin-1
+    cannot be put on the wire by `fetch` at all, so such a token must be configured in
+    latin-1 or the page cannot use it.
+    """
+
+    configured = "tök-token"
+    wire = configured.encode("utf-8")
+    decoded = wire.decode("latin-1")
+
+    # The mangled form Starlette hands the guard, and the raw form a script sends.
+    assert _token_matches(decoded, configured) is True
+    assert _token_matches(wire.decode("utf-8"), configured) is True
+
+    # A near-miss, an empty value and None must all still be refused.
+    assert _token_matches(decoded + "x", configured) is False
+    assert _token_matches("", configured) is False
+    assert _token_matches("tök", configured) is False
+
+    # End to end on the real wire: the bytes a browser puts on the socket.
+    client = _client("198.51.100.61")
+    with _trusted_token(configured):
+        accepted = client.get(
+            "/api/v1/townlight_access/reviews",
+            headers=[(HEADER.encode(), wire)],
+        )
+        assert accepted.status_code == 200, accepted.text
+        refused = client.get(
+            "/api/v1/townlight_access/reviews",
+            headers=[(HEADER.encode(), wire + b"x")],
+        )
+        assert refused.status_code == 403
+        blank = client.get("/api/v1/townlight_access/reviews", headers=[(HEADER.encode(), b"")])
+        assert blank.status_code == 403
+
+
+def test_non_latin1_token_does_not_admit_its_surviving_fragment() -> None:
+    """A token with characters outside latin-1 must not be matched by a fragment of itself.
+
+    Building the latin-1 candidate form with `errors="ignore"` silently dropped every
+    character outside latin-1, so the configured token `пароль1` also accepted the bare
+    header `1` - an authentication bypass on every guarded persistence route. The latin-1
+    form is now skipped when it cannot be encoded, leaving the UTF-8 bytes as the only
+    accepted wire form for such a token.
+    """
+
+    for configured, fragment in (
+        ("пароль1", "1"),
+        ("日本語の長い秘密トークン2027", "2027"),
+    ):
+        # The unit-level claim: the fragment is not one of the accepted forms.
+        assert _token_matches(fragment, configured) is False
+        assert _token_matches(configured, configured) is True
+
+        # On the real wire, for a read route and for a write route.
+        client = _client("198.51.100.63")
+        with _trusted_token(configured):
+            wire = configured.encode("utf-8")
+            accepted = client.get(
+                "/api/v1/townlight_access/reviews",
+                headers=[(HEADER.encode(), wire)],
+            )
+            assert accepted.status_code == 200, accepted.text
+
+            refused = client.get(
+                "/api/v1/townlight_access/reviews",
+                headers=[(HEADER.encode(), fragment.encode("utf-8"))],
+            )
+            assert refused.status_code == 403, refused.text
+
+            written = client.post(
+                "/api/v1/townlight_access/review",
+                headers={HEADER: fragment},
+                json=REVIEW_PAYLOAD,
+            )
+            assert written.status_code == 403, written.text
+
+
+def _latin1_replacement_form(configured: str) -> str:
+    """The header value a client would send if the latin-1 form used `errors="replace"`.
+
+    `errors="ignore"` was the round 2 bug: it dropped every character outside latin-1
+    and left a surviving fragment as an accepted token. `errors="replace"` is the next
+    wrong turn, and it is worse to miss because it does not weaken the token to a
+    fragment - it replaces it with a fixed, guessable string of question marks.
+    """
+
+    return configured.encode("latin-1", errors="replace").decode("latin-1")
+
+
+def test_replacement_character_form_is_not_an_accepted_token() -> None:
+    """The latin-1 candidate form must be skipped, never filled with replacement bytes.
+
+    A token holding characters outside latin-1 has exactly one accepted wire form: its
+    UTF-8 bytes. Building the latin-1 candidate with `errors="replace"` instead of
+    letting it raise would add a second accepted form made entirely of question marks,
+    so `??????1` would open every guarded persistence route against a configured
+    `пароль1`. That change passes every other test in this file, so it needs its own.
+    """
+
+    for configured in ("пароль1", "日本語の長い秘密トークン2027"):
+        replacement_form = _latin1_replacement_form(configured)
+        assert replacement_form != configured
+        assert set(replacement_form) >= {"?"}, replacement_form
+
+        # The unit-level claim: the replacement form is not one of the accepted forms,
+        # while the configured token still is.
+        assert _token_matches(replacement_form, configured) is False
+        assert _token_matches(configured, configured) is True
+
+        # On the real wire, for a read route and for a write route.
+        client = _client("198.51.100.99")
+        with _trusted_token(configured):
+            refused = client.get(
+                "/api/v1/townlight_access/reviews",
+                headers={HEADER: replacement_form},
+            )
+            assert refused.status_code == 403, refused.text
+
+            written = client.post(
+                "/api/v1/townlight_access/review",
+                headers={HEADER: replacement_form},
+                json=REVIEW_PAYLOAD,
+            )
+            assert written.status_code == 403, written.text
+
+            accepted = client.get(
+                "/api/v1/townlight_access/reviews",
+                # Raw bytes: httpx refuses a non-latin-1 header value, and sending the
+                # UTF-8 octets directly is exactly what a non-browser client does.
+                headers=[(HEADER.encode(), configured.encode("utf-8"))],
+            )
+            assert accepted.status_code == 200, accepted.text
+
+
+def test_unconfigured_write_token_fails_closed_on_every_persistence_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unset or empty token must 503 every persistence route, reads included."""
+
+    client = _client("198.51.100.62")
+    saved = client.post(
+        "/api/v1/townlight_access/review",
+        headers=OPERATOR_HEADERS,
+        json=REVIEW_PAYLOAD,
+    )
+    assert saved.status_code == 200, saved.text
+    review_id = saved.json()["review_id"]
+
+    for unset in ("delete", "empty"):
+        if unset == "delete":
+            monkeypatch.delenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", raising=False)
+        else:
+            monkeypatch.setenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", "")
+
+        probes = (
+            ("post", "/api/v1/townlight_access/review", REVIEW_PAYLOAD, None),
+            ("get", "/api/v1/townlight_access/reviews", None, None),
+            ("get", f"/api/v1/townlight_access/reviews/{review_id}", None, None),
+            (
+                "post",
+                f"/api/v1/townlight_access/reviews/{review_id}/records-export",
+                None,
+                None,
+            ),
+        )
+        for method, path, payload, headers in probes:
+            response = (
+                client.post(path, json=payload, headers=headers)
+                if method == "post"
+                else client.get(path, headers=headers)
+            )
+            assert response.status_code == 503, (unset, path, response.status_code, response.text)
+            detail = response.json()["detail"]
+            assert "TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN" in detail["fix"], (unset, path, detail)
+
+        # The operator routes fail closed the same way.
+        operator = client.put(
+            "/api/v1/agent/policy",
+            headers=OPERATOR_HEADERS,
+            json={"public_agents_enabled": True},
+        )
+        assert operator.status_code == 503, (unset, operator.text)
+
+        monkeypatch.setenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", "test-write-token")
+
+
+class _UvicornRootPath:
+    """Simulate uvicorn setting scope['path'] = root_path + request path."""
+
+    def __init__(self, target_app: Any, root_path: str) -> None:
+        self.app = target_app
+        self.root_path = root_path
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            scope = dict(scope)
+            scope["root_path"] = self.root_path
+            scope["path"] = self.root_path + scope["path"]
+        await self.app(scope, receive, send)
+
+
+def test_trailing_newline_path_cannot_bypass_public_policy_or_rate_limit() -> None:
+    operator_client = _operator_client()
+    off = operator_client.put(
+        "/api/v1/agent/policy",
+        headers=OPERATOR_HEADERS,
+        json={"public_agents_enabled": False},
+    )
+    assert off.status_code == 200
+
+    client = _client("198.51.100.41")
+    for path in (
+        "/townlight_access%0A",
+        "/llms.txt%0A",
+        "/api/v1/public/openapi.json%0A",
+    ):
+        response = client.get(path)
+        assert response.status_code == 403, path
+        assert response.json()["error"]["code"] == "public_agents_disabled"
+    for path, payload in PUBLIC_POST_ROUTES.items():
+        response = client.post(path + "%0A", json=payload)
+        assert response.status_code == 403, path
+        assert response.json()["error"]["code"] == "public_agents_disabled"
+
+    enabled = operator_client.put(
+        "/api/v1/agent/policy",
+        headers=OPERATOR_HEADERS,
+        json={"public_agents_enabled": True, "rate_limit_per_minute": 1},
+    )
+    assert enabled.status_code == 200
+    app.state.public_rate_limiter.reset()
+
+    limited_client = _client("198.51.100.42")
+    first = limited_client.post(
+        "/api/v1/townlight_access/analyze%0A",
+        json=PUBLIC_POST_ROUTES["/api/v1/townlight_access/analyze"],
+    )
+    assert first.status_code != 429, first.text
+    for _ in range(2):
+        limited = limited_client.post(
+            "/api/v1/townlight_access/analyze%0A",
+            json=PUBLIC_POST_ROUTES["/api/v1/townlight_access/analyze"],
+        )
+        assert limited.status_code == 429, limited.text
+        assert limited.json()["error"]["code"] == "public_rate_limited"
+
+    other = _client("198.51.100.43")
+    first_page = other.get("/townlight_access%0A")
+    assert first_page.status_code in {200, 404}, first_page.text
+    second_page = other.get("/townlight_access%0A")
+    assert second_page.status_code == 429
+    assert second_page.json()["error"]["code"] == "public_rate_limited"
+
+
+def test_trailing_slash_root_path_enforces_public_policy_rate_limit_and_mcp() -> None:
+    operator_client = _operator_client()
+    minted = operator_client.post(
+        "/api/v1/agent/tokens",
+        headers=OPERATOR_HEADERS,
+        json={"name": "trailing-slash-root-agent", "scopes": ["read"]},
+    )
+    assert minted.status_code == 201, minted.text
+    token = minted.json()["bearer_token"]
+    off = operator_client.put(
+        "/api/v1/agent/policy",
+        headers=OPERATOR_HEADERS,
+        json={"delegated_agents_enabled": True, "public_agents_enabled": False},
+    )
+    assert off.status_code == 200
+
+    prefixed = TestClient(app, client=("198.51.100.31", 50000), root_path="/access/")
+    for path in (
+        "/access//townlight_access",
+        "/access//llms.txt",
+        "/access//api/v1/public/openapi.json",
+    ):
+        response = prefixed.get(path)
+        assert response.status_code == 403, (path, response.text)
+        assert response.json()["error"]["code"] == "public_agents_disabled"
+    for path, payload in PUBLIC_POST_ROUTES.items():
+        response = prefixed.post("/access/" + path, json=payload)
+        assert response.status_code == 403, (path, response.text)
+        assert response.json()["error"]["code"] == "public_agents_disabled"
+
+    mcp = prefixed.post(
+        "/access//api/v1/agent/mcp",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    )
+    assert mcp.status_code == 200, mcp.text
+    assert {tool["name"] for tool in mcp.json()["result"]["tools"]} == {"access_health"}
+
+    enabled = operator_client.put(
+        "/api/v1/agent/policy",
+        headers=OPERATOR_HEADERS,
+        json={"public_agents_enabled": True, "rate_limit_per_minute": 1},
+    )
+    assert enabled.status_code == 200
+    app.state.public_rate_limiter.reset()
+    limited = TestClient(app, client=("198.51.100.32", 50000), root_path="/access/")
+    first = limited.post(
+        "/access//api/v1/townlight_access/analyze",
+        json=PUBLIC_POST_ROUTES["/api/v1/townlight_access/analyze"],
+    )
+    assert first.status_code != 429, first.text
+    for _ in range(2):
+        blocked = limited.post(
+            "/access//api/v1/townlight_access/analyze",
+            json=PUBLIC_POST_ROUTES["/api/v1/townlight_access/analyze"],
+        )
+        assert blocked.status_code == 429, blocked.text
+        assert blocked.json()["error"]["code"] == "public_rate_limited"
+
+
+def test_odd_root_path_values_enforce_public_policy_and_rate_limit() -> None:
+    operator_client = _operator_client()
+    off = operator_client.put(
+        "/api/v1/agent/policy",
+        headers=OPERATOR_HEADERS,
+        json={"public_agents_enabled": False},
+    )
+    assert off.status_code == 200
+
+    for index, root_path in enumerate(("access", "access/", "//access")):
+        wrapped = _UvicornRootPath(app, root_path)
+        client = TestClient(wrapped, client=(f"198.51.100.{60 + index}", 50000))
+        for path in ("/", "/townlight_access", "/llms.txt", "/api/v1/public/openapi.json"):
+            response = client.get(path)
+            assert response.status_code == 403, (root_path, path, response.text)
+            assert response.json()["error"]["code"] == "public_agents_disabled"
+        post_response = client.post(
+            "/api/v1/townlight_access/analyze",
+            json=PUBLIC_POST_ROUTES["/api/v1/townlight_access/analyze"],
+        )
+        assert post_response.status_code == 403, (root_path, post_response.text)
+        assert post_response.json()["error"]["code"] == "public_agents_disabled"
+
+    enabled = operator_client.put(
+        "/api/v1/agent/policy",
+        headers=OPERATOR_HEADERS,
+        json={"public_agents_enabled": True, "rate_limit_per_minute": 1},
+    )
+    assert enabled.status_code == 200
+    for index, root_path in enumerate(("access", "access/", "//access")):
+        app.state.public_rate_limiter.reset()
+        wrapped = _UvicornRootPath(app, root_path)
+        client = TestClient(wrapped, client=(f"198.51.100.{70 + index}", 50000))
+        first = client.get("/townlight_access")
+        assert first.status_code == 200, (root_path, first.text)
+        second = client.get("/townlight_access")
+        assert second.status_code == 429, (root_path, second.text)
+        assert second.json()["error"]["code"] == "public_rate_limited"

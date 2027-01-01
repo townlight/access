@@ -185,7 +185,8 @@ def render_staff_page() -> str:
     """Render the staff review workspace for saved Townlight Access work.
 
     The page never embeds the server write token. Staff paste it into a field; it is kept in
-    sessionStorage and sent as the X-Townlight-Access-Write-Token header on save/export only.
+    sessionStorage and sent as the X-Townlight-Access-Write-Token header on saved-review
+    reads, save, and export.
     """
 
     return """<!DOCTYPE html>
@@ -245,10 +246,10 @@ def render_staff_page() -> str:
       <textarea id="body" rows="6">Residents may request an accommodation before the meeting.</textarea>
       <label><input id="altText" type="checkbox" style="width:auto"> Images already have alt text</label>
       <label for="writeToken">Staff write token</label>
-      <input id="writeToken" type="password" autocomplete="off" placeholder="Paste the Townlight Access write token to save or export">
+      <input id="writeToken" type="password" autocomplete="off" placeholder="Paste the Townlight Access write token to load, save, or export">
       <button id="createReview" type="button">Save review</button>
       <div id="createStatus" class="result" role="status" aria-live="polite">
-        <p>Saving and exporting require the staff write token. Paste it above; it stays in this browser session only.</p>
+        <p>Loading, saving and exporting saved reviews require the staff write token. Paste it above; it stays in this browser session only.</p>
       </div>
     </article>
     <article class="panel">
@@ -317,8 +318,47 @@ def render_staff_page() -> str:
   }
 
   async function loadReviews() {
-    const payload = await (await fetch("/api/v1/townlight_access/reviews")).json();
+    let response;
+    try {
+      response = await fetch("/api/v1/townlight_access/reviews", {
+        headers: { "X-Townlight-Access-Write-Token": currentToken() },
+      });
+    } catch (error) {
+      // A token the browser cannot put on the wire (for example a character outside latin-1)
+      // makes fetch throw. Report it instead of swallowing it, or the operator sees an empty
+      // queue and assumes the service is down.
+      replaceWithText(reviews, "Saved reviews unavailable", error.message || "Check Townlight Access service health.", true);
+      return;
+    }
+    // "result" would also drop the .review-list grid, so the cards lose their gap.
+    reviews.className = "review-list";
     reviews.replaceChildren();
+    if (!response.ok) {
+      const message = document.createElement("p");
+      message.className = "muted";
+      // Show what the server actually said: an unconfigured guard is 503 with a fix string,
+      // not a bad token, and telling the operator to re-enter the token sends them in circles.
+      // Default to the operator hint, and let a real server detail replace it. An unconfigured
+      // guard answers 503 with a fix string, and an expired or wrong token answers 403 with its own
+      // message, so the operator is told what to do instead of guessing.
+      let detail =
+        "Saved reviews unavailable. Enter a valid staff write token to load the queue.";
+      try {
+        const payload = await response.json();
+        if (payload.detail && payload.detail.message) {
+          detail = payload.detail.message;
+          // An unconfigured guard answers 503 with the one string that tells the operator
+          // what to set. Showing only the message sends them back to the token field.
+          if (payload.detail.fix) detail = `${detail} ${payload.detail.fix}`;
+        }
+      } catch (parseError) {
+        detail = `Saved reviews unavailable. The service returned HTTP ${response.status}.`;
+      }
+      message.textContent = detail;
+      reviews.appendChild(message);
+      return;
+    }
+    const payload = await response.json();
     if (!payload.reviews || payload.reviews.length === 0) {
       const empty = document.createElement("p");
       empty.className = "muted";
@@ -343,10 +383,25 @@ def render_staff_page() -> str:
   }
 
   async function exportReview(reviewId) {
-    const response = await fetch(`/api/v1/townlight_access/reviews/${reviewId}/records-export`, {
-      method: "POST",
-      headers: { "X-Townlight-Access-Write-Token": currentToken() },
-    });
+    let response;
+    try {
+      response = await fetch(`/api/v1/townlight_access/reviews/${reviewId}/records-export`, {
+        method: "POST",
+        headers: { "X-Townlight-Access-Write-Token": currentToken() },
+      });
+    } catch (error) {
+      // A token the browser cannot put on the wire (for example a character outside
+      // latin-1) makes fetch throw before any response exists, so there is no
+      // payload.detail to read. Report it on the page instead of leaving the operator
+      // with an export button that appears to do nothing.
+      replaceWithText(
+        exportResult,
+        "Records export unavailable",
+        error.message || "Check Townlight Access service health.",
+        true,
+      );
+      return;
+    }
     const payload = await response.json();
     if (!response.ok) {
       replaceWithText(exportResult, "Records export unavailable", payload.detail?.message || "Staff write token is missing or invalid.", true);
@@ -362,6 +417,10 @@ def render_staff_page() -> str:
     exportResult.appendChild(link);
     link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 1000), {once: true});
   }
+
+  writeToken.addEventListener("change", () => {
+    loadReviews().catch(() => {});
+  });
 
   createReview.addEventListener("click", async () => {
     createReview.disabled = true;

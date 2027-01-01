@@ -35,6 +35,6 @@ gaps owned by later phases of the Townlight Access → city-core plan
   persistence-write route".
 - The write token is **never embedded in served HTML**. The staff surface provides a field where the
   operator pastes the token; it is kept in the browser session (`sessionStorage`) and sent as
-  `X-Townlight Access-Write-Token` on save/export only. The token gates the API for all callers and fails
+  `X-Townlight Access-Write-Token` on saved-review reads, saves and exports. The token gates the API for all callers and fails
   closed (503) when `TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN` is unconfigured. The token comparison is
   constant-time (`hmac.compare_digest`).
