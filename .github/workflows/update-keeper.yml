@@ -32,6 +32,6 @@ jobs:
     # "# vX.Y.Z" comment cannot name a release; the SHA is the pin.
     uses: townlight/.github/.github/workflows/update-keeper.yml@159aa5167a2ad0615246bb94a21c3528a99c07e0
     with:
-      required: 'verify, analyze, windows-contracts'
+      required: 'verify, analyze, windows-contracts, Agent-Ready manifest and discovery checks'
       dispatch: 'verify.yml, codeql.yml, windows-contracts.yml'
       dry_run: ${{ inputs.dry_run || false }}
