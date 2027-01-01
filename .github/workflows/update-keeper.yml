@@ -28,7 +28,9 @@ jobs:
       issues: write
       pull-requests: write
       statuses: write
-    uses: townlight/.github/.github/workflows/update-keeper.yml@main
+    # Pinned to a commit SHA. townlight/.github publishes no version tags, so a
+    # "# vX.Y.Z" comment cannot name a release; the SHA is the pin.
+    uses: townlight/.github/.github/workflows/update-keeper.yml@159aa5167a2ad0615246bb94a21c3528a99c07e0
     with:
       required: 'verify, analyze, windows-contracts'
       dispatch: 'verify.yml, codeql.yml, windows-contracts.yml'

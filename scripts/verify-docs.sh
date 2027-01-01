@@ -71,4 +71,47 @@ for file in "${current_files[@]}"; do
   done
 done
 
+echo "==> Persistence-route truth check"
+# The two saved-review read routes are token-guarded. Any document that says otherwise is a
+# route-truth failure: an operator who trusts it will expose saved accessibility reviews.
+persistence_falsehoods=(
+  "have no token check"
+  "no token check and are open"
+  "persistence read routes are open"
+)
+for file in "README.md" "README.txt" "USER-MANUAL.md" "USER-MANUAL.txt" "docs/index.html" "docs/llms.txt" "docs/AGENT-API.md"; do
+  for marker in "${persistence_falsehoods[@]}"; do
+    if grep -Fqi "$marker" "$file"; then
+      echo "FAIL: persistence-route falsehood '$marker' found in $file" >&2
+      exit 1
+    fi
+  done
+done
+
+echo "==> Saved-review read routes must be documented as token-guarded"
+# Route-table/list rows only: a row that documents a saved-review read route must
+# carry a token in its auth column and must not carry the em-dash "no auth" marker.
+# Prose that merely quotes the path is not a claim about the auth column, so it is
+# deliberately excluded (an earlier version of this check flagged prose and failed).
+# The leading character class allows the "|" of a markdown table row and the
+# indentation of the plain-text tables in README.txt and USER-MANUAL.txt.
+read_route_row_re='^[[:space:]|]*`?GET /api/v1/townlight_access/reviews([[:space:]`|]|$)'
+for file in "README.md" "README.txt" "USER-MANUAL.md" "USER-MANUAL.txt"; do
+  rows=$(grep -E "$read_route_row_re" "$file" || true)
+  if [ -z "$rows" ]; then
+    echo "FAIL: $file no longer documents GET /api/v1/townlight_access/reviews" >&2
+    exit 1
+  fi
+  unauthenticated=$(printf "%s\n" "$rows" | grep -F "—" || true)
+  if [ -n "$unauthenticated" ]; then
+    echo "FAIL: $file still lists a saved-review read route as unauthenticated" >&2
+    exit 1
+  fi
+  untokend=$(printf "%s\n" "$rows" | grep -Fv "token" || true)
+  if [ -n "$untokend" ]; then
+    echo "FAIL: $file documents a saved-review read route without a token" >&2
+    exit 1
+  fi
+done
+
 echo "VERIFY-DOCS: PASSED"

@@ -25,11 +25,18 @@ The format follows Keep a Changelog, and this project follows Semantic Versionin
 
 ### Changed
 
-- Aligned the pinned shared dependency to `townlight-core==1.3.0.dev6` (commit `90b54c3c56205173c70246b195e1f9bd1f5bd2a1`) and updated README, user manual, landing page, and CI verification surfaces accordingly.
+- Aligned the pinned shared dependency to `townlight-core==1.3.0.dev6` (commit `90b54c3c56205173c70246b195e1f9bd1f5bd2a1`) and updated README, user manual, and CI verification surfaces accordingly.
 
 ### Fixed
 
 - Pre-existing debt closure: `GET /api/v1/townlight_access/reviews` and `GET /api/v1/townlight_access/reviews/{review_id}` now require the `X-Townlight-Access-Write-Token` header (`403` without a valid token), the staff page sends the token on saved-review reads and shows an actionable message when unavailable, and non-ASCII write tokens sent as UTF-8 are compared correctly.
+- Audit round 1 (security): the received token header is now decoded as UTF-8 before the constant-time comparison. A browser `fetch` decodes headers as latin-1, so a non-ASCII token was previously mangled and rejected as wrong - every non-ASCII token got a `401`. Regression-tested for both the raw-UTF-8 and the latin-1-decoded wire forms.
+- Audit round 1 (docs): README.md, README.txt, USER-MANUAL.md and USER-MANUAL.txt claimed the saved-review read routes are open. They have required the write token since `1.0.0.dev0`. All four documents now say so, and `docs/AGENT-API.md`, `docs/llms.txt`, the served agent card and `install-manifest.json` state the `503` fail-closed case for an unset or empty token.
+- Audit round 1 (accuracy): nine documents said "all five persistence routes" and then listed four. There are four token-guarded persistence routes; `require_agent_operator` in `townlight_access/agent_ready.py` is a dependency, not a route. The count now reads "four" everywhere.
+- Audit round 1 (build guard): `scripts/verify-docs.sh` grew two checks - a false "read routes are open" marker, and a check that every saved-review read-route row in the route tables is marked `token` - so the wrong claim cannot silently come back.
+- Audit round 1 (UI): the public UI fetches the saved-review list without a token, so a `401` escaped the `try` block and left the page on "Loading..." with no message. It now reports the server detail.
+- Audit round 1 (CI): `.github/workflows/update-keeper.yml` is pinned to a commit SHA. `townlight/.github` publishes no version tags, so the pin records the SHA and the reason in a comment instead of a `# vX.Y.Z` note. The remaining unpinned action SHAs now carry their resolved version tags.
+- Audit round 1 (tests): regression tests for the latin-1 token form and for the unset-token `503` on every persistence route.
 
 ## [0.4.0] - 2026-06-28
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,20 @@ from townlight_access.agent_ready import (
     require_agent_operator,
     resolve_agent_access_path,
 )
-from townlight_access.main import app
+from townlight_access.main import _token_matches, app
+
+
+@contextlib.contextmanager
+def _trusted_token(value: str):
+    previous = os.environ.get("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN")
+    os.environ["TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN"] = value
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", None)
+        else:
+            os.environ["TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN"] = previous
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OPERATOR_HEADERS = {"X-Townlight-Access-Write-Token": "test-write-token"}
@@ -135,7 +149,7 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     assert "## Operator Control Surface Status" in llms.text
     assert "Turning public agent access off also returns 403" in llms.text
     assert "Staff workspace and persisted accessibility review routes" in llms.text
-    assert "The write token (`X-Townlight-Access-Write-Token`) guards all five persistence routes" in llms.text
+    assert "The write token (`X-Townlight-Access-Write-Token`) guards all four persistence routes" in llms.text
     assert "API docs (`/openapi.json`, `/docs`, `/redoc`) are blocked for agent Bearer tokens." in llms.text
 
     public_openapi = client.get("/api/v1/public/openapi.json")
@@ -253,7 +267,7 @@ def test_public_agents_off_switch_and_staff_routes_still_work() -> None:
     review_id = saved.json()["review_id"]
     assert review_id
 
-    # All five persistence routes require the write token even when OFF.
+    # All four persistence routes require the write token even when OFF.
     assert public_client.get("/api/v1/townlight_access/reviews").status_code == 403
     assert public_client.get(f"/api/v1/townlight_access/reviews/{review_id}").status_code == 403
     listed = public_client.get("/api/v1/townlight_access/reviews", headers=OPERATOR_HEADERS)
@@ -661,6 +675,98 @@ def test_non_ascii_write_token_succeeds_when_sent_as_utf8(
         headers={b"X-Townlight-Access-Write-Token": "tök-token-x".encode()},
     )
     assert wrong.status_code == 403
+
+
+HEADER = "X-Townlight-Access-Write-Token"
+
+
+def test_latin1_decoded_header_form_is_accepted_and_wrong_tokens_are_not() -> None:
+    """A browser fetch sends the token's UTF-8 bytes; Starlette decodes headers as latin-1.
+
+    The server therefore sees a mangled string, not the configured token. Comparing that
+    string against the configured token used to reject every non-ASCII token as wrong.
+    """
+
+    configured = "tök-token"
+    wire = configured.encode("utf-8")
+    decoded = wire.decode("latin-1")
+
+    # The mangled form Starlette hands the guard, and the raw form a script sends.
+    assert _token_matches(decoded, configured) is True
+    assert _token_matches(wire.decode("utf-8"), configured) is True
+
+    # A near-miss, an empty value and None must all still be refused.
+    assert _token_matches(decoded + "x", configured) is False
+    assert _token_matches("", configured) is False
+    assert _token_matches("tök", configured) is False
+
+    # End to end on the real wire: the bytes a browser puts on the socket.
+    client = _client("198.51.100.61")
+    with _trusted_token(configured):
+        accepted = client.get(
+            "/api/v1/townlight_access/reviews",
+            headers=[(HEADER.encode(), wire)],
+        )
+        assert accepted.status_code == 200, accepted.text
+        refused = client.get(
+            "/api/v1/townlight_access/reviews",
+            headers=[(HEADER.encode(), wire + b"x")],
+        )
+        assert refused.status_code == 403
+        blank = client.get("/api/v1/townlight_access/reviews", headers=[(HEADER.encode(), b"")])
+        assert blank.status_code == 403
+
+
+def test_unconfigured_write_token_fails_closed_on_every_persistence_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unset or empty token must 503 every persistence route, reads included."""
+
+    client = _client("198.51.100.62")
+    saved = client.post(
+        "/api/v1/townlight_access/review",
+        headers=OPERATOR_HEADERS,
+        json=REVIEW_PAYLOAD,
+    )
+    assert saved.status_code == 200, saved.text
+    review_id = saved.json()["review_id"]
+
+    for unset in ("delete", "empty"):
+        if unset == "delete":
+            monkeypatch.delenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", raising=False)
+        else:
+            monkeypatch.setenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", "")
+
+        probes = (
+            ("post", "/api/v1/townlight_access/review", REVIEW_PAYLOAD, None),
+            ("get", "/api/v1/townlight_access/reviews", None, None),
+            ("get", f"/api/v1/townlight_access/reviews/{review_id}", None, None),
+            (
+                "post",
+                f"/api/v1/townlight_access/reviews/{review_id}/records-export",
+                None,
+                None,
+            ),
+        )
+        for method, path, payload, headers in probes:
+            response = (
+                client.post(path, json=payload, headers=headers)
+                if method == "post"
+                else client.get(path, headers=headers)
+            )
+            assert response.status_code == 503, (unset, path, response.status_code, response.text)
+            detail = response.json()["detail"]
+            assert "TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN" in detail["fix"], (unset, path, detail)
+
+        # The operator routes fail closed the same way.
+        operator = client.put(
+            "/api/v1/agent/policy",
+            headers=OPERATOR_HEADERS,
+            json={"public_agents_enabled": True},
+        )
+        assert operator.status_code == 503, (unset, operator.text)
+
+        monkeypatch.setenv("TOWNLIGHT_ACCESS_TRUSTED_WRITE_TOKEN", "test-write-token")
 
 
 class _UvicornRootPath:

@@ -318,14 +318,36 @@ def render_staff_page() -> str:
   }
 
   async function loadReviews() {
-    const response = await fetch("/api/v1/townlight_access/reviews", {
-      headers: { "X-Townlight-Access-Write-Token": currentToken() },
-    });
+    let response;
+    try {
+      response = await fetch("/api/v1/townlight_access/reviews", {
+        headers: { "X-Townlight-Access-Write-Token": currentToken() },
+      });
+    } catch (error) {
+      // A token the browser cannot put on the wire (for example a character outside latin-1)
+      // makes fetch throw. Report it instead of swallowing it, or the operator sees an empty
+      // queue and assumes the service is down.
+      replaceWithText(reviews, "Saved reviews unavailable", error.message || "Check Townlight Access service health.", true);
+      return;
+    }
     reviews.replaceChildren();
     if (!response.ok) {
       const message = document.createElement("p");
       message.className = "muted";
-      message.textContent = "Saved reviews unavailable. Enter a valid staff write token to load the queue.";
+      // Show what the server actually said: an unconfigured guard is 503 with a fix string,
+      // not a bad token, and telling the operator to re-enter the token sends them in circles.
+      // Default to the operator hint, and let a real server detail replace it. An unconfigured
+      // guard answers 503 with a fix string, and an expired or wrong token answers 403 with its own
+      // message, so the operator is told what to do instead of guessing.
+      let detail =
+        "Saved reviews unavailable. Enter a valid staff write token to load the queue.";
+      try {
+        const payload = await response.json();
+        if (payload.detail && payload.detail.message) detail = payload.detail.message;
+      } catch (parseError) {
+        detail = `Saved reviews unavailable. The service returned HTTP ${response.status}.`;
+      }
+      message.textContent = detail;
       reviews.appendChild(message);
       return;
     }

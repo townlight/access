@@ -43,7 +43,7 @@
     "audit_endpoint": "/api/v1/agent/audit"
   },
   "human_only_gates": [
-    "Staff workspace and persisted accessibility review routes (/townlight_access/staff, /api/v1/townlight_access/review, /api/v1/townlight_access/reviews, /api/v1/townlight_access/reviews/{review_id}, /api/v1/townlight_access/reviews/{review_id}/records-export); write token guards all five persistence routes (both reads and writes) and operator routes; callers without a valid token receive 403 on both reads and writes, even when public agent access is off",
+    "Staff workspace and persisted accessibility review routes (/townlight_access/staff, /api/v1/townlight_access/review, /api/v1/townlight_access/reviews, /api/v1/townlight_access/reviews/{review_id}, /api/v1/townlight_access/reviews/{review_id}/records-export); write token guards all four persistence routes (both reads and writes) and operator routes; callers without a valid token receive 403 on both reads and writes, even when public agent access is off; if the token is unset or empty the guard fails closed and every persistence route returns 503",
     "Agent Access policy, token, and audit administration (/api/v1/agent/policy, /api/v1/agent/tokens, /api/v1/agent/audit)",
     "API docs (/openapi.json, /docs, /redoc); agent tokens blocked"
   ]
