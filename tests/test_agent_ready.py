@@ -764,6 +764,63 @@ def test_non_latin1_token_does_not_admit_its_surviving_fragment() -> None:
             assert written.status_code == 403, written.text
 
 
+def _latin1_replacement_form(configured: str) -> str:
+    """The header value a client would send if the latin-1 form used `errors="replace"`.
+
+    `errors="ignore"` was the round 2 bug: it dropped every character outside latin-1
+    and left a surviving fragment as an accepted token. `errors="replace"` is the next
+    wrong turn, and it is worse to miss because it does not weaken the token to a
+    fragment - it replaces it with a fixed, guessable string of question marks.
+    """
+
+    return configured.encode("latin-1", errors="replace").decode("latin-1")
+
+
+def test_replacement_character_form_is_not_an_accepted_token() -> None:
+    """The latin-1 candidate form must be skipped, never filled with replacement bytes.
+
+    A token holding characters outside latin-1 has exactly one accepted wire form: its
+    UTF-8 bytes. Building the latin-1 candidate with `errors="replace"` instead of
+    letting it raise would add a second accepted form made entirely of question marks,
+    so `??????1` would open every guarded persistence route against a configured
+    `пароль1`. That change passes every other test in this file, so it needs its own.
+    """
+
+    for configured in ("пароль1", "日本語の長い秘密トークン2027"):
+        replacement_form = _latin1_replacement_form(configured)
+        assert replacement_form != configured
+        assert set(replacement_form) >= {"?"}, replacement_form
+
+        # The unit-level claim: the replacement form is not one of the accepted forms,
+        # while the configured token still is.
+        assert _token_matches(replacement_form, configured) is False
+        assert _token_matches(configured, configured) is True
+
+        # On the real wire, for a read route and for a write route.
+        client = _client("198.51.100.99")
+        with _trusted_token(configured):
+            refused = client.get(
+                "/api/v1/townlight_access/reviews",
+                headers={HEADER: replacement_form},
+            )
+            assert refused.status_code == 403, refused.text
+
+            written = client.post(
+                "/api/v1/townlight_access/review",
+                headers={HEADER: replacement_form},
+                json=REVIEW_PAYLOAD,
+            )
+            assert written.status_code == 403, written.text
+
+            accepted = client.get(
+                "/api/v1/townlight_access/reviews",
+                # Raw bytes: httpx refuses a non-latin-1 header value, and sending the
+                # UTF-8 octets directly is exactly what a non-browser client does.
+                headers=[(HEADER.encode(), configured.encode("utf-8"))],
+            )
+            assert accepted.status_code == 200, accepted.text
+
+
 def test_unconfigured_write_token_fails_closed_on_every_persistence_route(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

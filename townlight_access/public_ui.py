@@ -330,7 +330,8 @@ def render_staff_page() -> str:
       replaceWithText(reviews, "Saved reviews unavailable", error.message || "Check Townlight Access service health.", true);
       return;
     }
-    reviews.className = "result";
+    // "result" would also drop the .review-list grid, so the cards lose their gap.
+    reviews.className = "review-list";
     reviews.replaceChildren();
     if (!response.ok) {
       const message = document.createElement("p");
@@ -382,10 +383,25 @@ def render_staff_page() -> str:
   }
 
   async function exportReview(reviewId) {
-    const response = await fetch(`/api/v1/townlight_access/reviews/${reviewId}/records-export`, {
-      method: "POST",
-      headers: { "X-Townlight-Access-Write-Token": currentToken() },
-    });
+    let response;
+    try {
+      response = await fetch(`/api/v1/townlight_access/reviews/${reviewId}/records-export`, {
+        method: "POST",
+        headers: { "X-Townlight-Access-Write-Token": currentToken() },
+      });
+    } catch (error) {
+      // A token the browser cannot put on the wire (for example a character outside
+      // latin-1) makes fetch throw before any response exists, so there is no
+      // payload.detail to read. Report it on the page instead of leaving the operator
+      // with an export button that appears to do nothing.
+      replaceWithText(
+        exportResult,
+        "Records export unavailable",
+        error.message || "Check Townlight Access service health.",
+        true,
+      );
+      return;
+    }
     const payload = await response.json();
     if (!response.ok) {
       replaceWithText(exportResult, "Records export unavailable", payload.detail?.message || "Staff write token is missing or invalid.", true);

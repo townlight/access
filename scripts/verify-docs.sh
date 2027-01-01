@@ -114,4 +114,15 @@ for file in "README.md" "README.txt" "USER-MANUAL.md" "USER-MANUAL.txt"; do
   fi
 done
 
+echo "==> Saved-review detail route must still be documented"
+# The check above is satisfied by the list route alone, so the {id} row could be
+# deleted from every document and the guard would still pass. Require it explicitly.
+detail_route_row_re='^[[:space:]|]*`?GET /api/v1/townlight_access/reviews/\{id\}`?[[:space:]|]'
+for file in "README.md" "README.txt" "USER-MANUAL.md" "USER-MANUAL.txt"; do
+  if ! grep -Eq "$detail_route_row_re" "$file"; then
+    echo "FAIL: $file no longer documents GET /api/v1/townlight_access/reviews/{id}" >&2
+    exit 1
+  fi
+done
+
 echo "VERIFY-DOCS: PASSED"
