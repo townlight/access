@@ -9,7 +9,7 @@ description = "townlight_access runtime foundation for accessibility, plain-lang
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-license-files = ["LICENSE", "LICENSE-CODE"]
+license-files = ["LICENSE", "LICENSE-CODE", "LICENSE-DOCS"]
 authors = [
   { name = "Townlight contributors" }
 ]
